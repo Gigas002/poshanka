@@ -109,3 +109,16 @@ CRATES.md: the platform crate knows nothing of notifications, and the domain not
 Wayland. A new output used to have every card painted again; it now gets the kept image,
 the same pixels (checked with an output created in a headless sway). **Alternatives**:
 the overlay calls back into the frontend to paint (a callback per output for one image).
+
+### poshanka's loop takes four ports
+
+**Decision**: the loop runs on a `Display` (show, hide, and `wait` for what woke it: the
+stop signal, gestures, or the feed), a `Feed` (the signals since last time), a `Provider`
+(an action sent without waiting) and the `StyleSource`. The stack screen holds the
+notifications and the cards' extents and turns a gesture into a `ProviderAction`; the
+view model builds each card's style and content, and the view paints, reverses for
+bottom corners, and composes. The real `Display` waits on the overlay together with the
+stop pipe and the feed's wakeup socket. **Why**: the loop, the screen and the view are
+tested with fakes (ARCHITECTURE.md §7.7), without a compositor or a provider; the live
+tests still cover the real ports. **Alternatives**: the overlay's events and descriptors
+passed to the loop directly (the loop then needs Wayland to be tested).

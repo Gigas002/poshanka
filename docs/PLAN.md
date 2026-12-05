@@ -70,7 +70,7 @@ messages; their targets name the new crates (`poshanka_wayland`, `poshanka_gui_u
 - [x] 1.4 `poshanka-wayland`: the overlay and its events; the loop and the start-up move
       to poshanka (libposhanka may depend on neither). Done when the live screens and
       calls are identical.
-- [ ] 1.5 poshanka: the loop with its ports, `screens/stack` as state + view model + view,
+- [x] 1.5 poshanka: the loop with its ports, `screens/stack` as state + view model + view,
       the start-up. Done when the live screens and calls are identical.
 - [ ] 1.6 The template's scripts and the `crates` gate in CI; AGENTS.md's commands; §0's
       Migration pending emptied.
@@ -94,3 +94,8 @@ messages; their targets name the new crates (`poshanka_wayland`, `poshanka_gui_u
   moved, as they were, to `poshanka/src/app/stack`; libposhanka keeps the model and the
   provider. The live screens and calls are identical (twice); so are both outputs'
   pixels and the paint count when an output is created while cards are shown.
+- 1.5: the loop in `ui/` over four ports; `screens/stack` (state, view model, view),
+  `widgets/card`, `app/` (start-up, the real ports), fakes in `testing.rs`; 20 new tests
+  (84 in all). The live screens and calls, the new output's pixels and paints, and the
+  start-up failures (no compositor, a missing config, a broken theme, a bad flag: output
+  and exit codes) are the same as before the refactor, but for the log target.

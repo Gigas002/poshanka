@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use libposhanka::{NotificationView, Urgency};
 
-use crate::app::stack::StyleSource;
+use crate::ui::StyleSource;
 
 use super::OverrideStyleSource;
 
