@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The template's scripts (`scripts/gates.sh` with the `crates` gate, `stress.sh`, `coverage.sh`, `measure.py`); CI checks the crate rules; release builds are stripped.
 - poshanka's loop is split into a screen (state, view model, view), a card widget and four ports (display, feed, provider, styles), tested with fakes; nothing it shows or sends changes.
 - The Wayland overlay moved from `libposhanka` into a new crate, `poshanka-wayland`, which shows one image and reports clicks and touches; the loop and the start-up moved into the `poshanka` binary. `libposhanka` no longer has `run_subscriber`, `run_overlay`, `SubscriberRun`, `StyleSource`, `FeedHandle`, `PoshankaError` or the `icons` feature (it is `poshanka-gui-ui`'s). Debug logs name the new crates (`poshanka_wayland`, `poshanka`).
 - The renderer, the icons, the colors and the stack's composition moved from `libposhanka` into a new crate, `poshanka-gui-ui`, which draws from plain values (`CardStyle`, `Card`); cards look the same. Its debug logs name it (`poshanka_gui_ui`).

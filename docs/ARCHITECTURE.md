@@ -4,27 +4,19 @@ How poshanka is structured, and what must hold before any change is committed. T
 rules, not suggestions: "must" means a reviewer (or an audit) treats a violation as a
 defect. When a rule doesn't fit, change this document in the same commit and record why in
 [`DECISIONS.md`](DECISIONS.md). The rules come from the rust template; §0 says how they map
-onto this repository, and what doesn't follow them yet.
+onto this repository.
 
 ## 0. This repository
 
-| Crate | Layer | Status | Owns |
-| ----- | ----- | ------ | ---- |
-| `libposhanka` | Domain and use cases | exists | The popup model and the provider feed (notifications from notred); headless |
-| `poshanka-wayland` | Platform (Wayland) | exists | The Wayland connection: a layer-shell surface per output (or the named one) showing one image, its buffers and size handshake, clicks and touches as plain events |
-| `poshanka-gui-ui` | Design system | exists | The look, from plain values: `tokens/` (colors, the style's choices), `atoms/` (text and markup, icons, shapes), `molecules/` (a card measured and painted, a stack of cards composed) |
-| `poshanka` | Frontend | exists | The binary: cli, config, settings, logger, signals, the loop, the popups' screen (state, view model, view) and card widgets |
+| Crate | Layer | Owns |
+| ----- | ----- | ---- |
+| `libposhanka` | Domain and use cases | The popup model and the provider feed (notifications from notred); headless |
+| `poshanka-wayland` | Platform (Wayland) | The Wayland connection: a layer-shell surface per output (or the named one) showing one image, its buffers and size handshake, clicks and touches as plain events |
+| `poshanka-gui-ui` | Design system | The look, from plain values: colors and the style's choices, text and markup, icons, shapes, a card measured and painted, a stack of cards composed |
+| `poshanka` | Frontend | The binary: cli, config, settings, logger, signals, the loop, the popups' screen (state, view model, view) and card widgets |
 
 What each may depend on, and who owns what: [CRATES.md](CRATES.md). The crates sit at the
 repository root, not in `crates/` (§2).
-
-### Migration pending
-
-The code predates these rules; the refactor that brings it here comes next (the user,
-2026-12-05). Until it lands, this is what differs. Nothing here excuses new code from a rule:
-new code follows the rules, and a change that touches an item below moves it toward them.
-
-- **Tooling** from the template: `scripts/gates.sh` (with the `crates` gate, `scripts/check_crates.py`), `stress.sh`, `coverage.sh` and `measure.py`. Until then, the commands in AGENTS.md.
 
 ---
 

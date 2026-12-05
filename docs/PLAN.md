@@ -72,7 +72,7 @@ messages; their targets name the new crates (`poshanka_wayland`, `poshanka_gui_u
       calls are identical.
 - [x] 1.5 poshanka: the loop with its ports, `screens/stack` as state + view model + view,
       the start-up. Done when the live screens and calls are identical.
-- [ ] 1.6 The template's scripts and the `crates` gate in CI; AGENTS.md's commands; §0's
+- [x] 1.6 The template's scripts and the `crates` gate in CI; AGENTS.md's commands; §0's
       Migration pending emptied.
 
 ## Progress
@@ -99,3 +99,6 @@ messages; their targets name the new crates (`poshanka_wayland`, `poshanka_gui_u
   (84 in all). The live screens and calls, the new output's pixels and paints, and the
   start-up failures (no compositor, a missing config, a broken theme, a bad flag: output
   and exit codes) are the same as before the refactor, but for the log target.
+- 1.6: the template's scripts; CI's `crates` job; release builds stripped. `stress.sh 20`:
+  6 binaries (the live tests too), 0 failures. The release build's live screens and
+  calls are identical to the ones before the refactor.
