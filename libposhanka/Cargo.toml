@@ -6,6 +6,10 @@ license.workspace = true
 repository.workspace = true
 description = "Wayland popup subscriber runtime — render, surfaces, provider feed I/O."
 
+
+[lints]
+workspace = true
+
 [features]
 default = []
 icons = ["dep:resvg", "dep:base64-ng", "vello_cpu/png"]

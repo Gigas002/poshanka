@@ -79,3 +79,6 @@ fn to_urgency_level(urgency: Urgency) -> UrgencyLevel {
         Urgency::Critical => UrgencyLevel::Critical,
     }
 }
+
+#[cfg(test)]
+mod tests;

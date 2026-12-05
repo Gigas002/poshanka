@@ -1,3 +1,6 @@
+//! poshanka: notification cards on a Wayland layer-shell surface, fed by a provider such as
+//! notred. This binary reads the config and theme, then runs the stack.
+
 mod app;
 mod cli;
 mod config;

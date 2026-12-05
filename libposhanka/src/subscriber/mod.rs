@@ -11,8 +11,11 @@ use crate::wayland::{FeedHandle, StyleSource, run_overlay};
 /// Runtime inputs for the subscriber loop: provider wiring, stack layout, and
 /// the per-notification style resolver.
 pub struct SubscriberRun {
+    /// The provider's script and command.
     pub provider: ProviderSpec,
+    /// Where the stack goes.
     pub stack: SubscriberSpec,
+    /// Each notification's style.
     pub style_source: Box<dyn StyleSource>,
     /// Becomes readable when poshanka should stop (a `signalfd` for
     /// `SIGTERM`/`SIGINT`, say); `run` then returns `Ok`.

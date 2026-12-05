@@ -9,22 +9,27 @@ pub struct NotificationState {
 }
 
 impl NotificationState {
+    /// The notifications, in the provider's order.
     pub fn items(&self) -> &[NotificationView] {
         &self.items
     }
 
+    /// How many.
     pub fn len(&self) -> usize {
         self.items.len()
     }
 
+    /// Whether there are none.
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
 
+    /// Takes `items` as the new snapshot.
     pub fn replace(&mut self, items: Vec<NotificationView>) {
         self.items = items;
     }
 
+    /// Applies a feed signal; says which kind it was.
     pub fn apply_signal(&mut self, signal: FeedSignal) -> FeedSignalKind {
         match signal {
             FeedSignal::Items(items) => {
@@ -39,8 +44,11 @@ impl NotificationState {
 #[cfg(test)]
 mod tests;
 
+/// Which kind of [`FeedSignal`] was applied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FeedSignalKind {
+    /// New notifications.
     Items,
+    /// A reload.
     Reload,
 }

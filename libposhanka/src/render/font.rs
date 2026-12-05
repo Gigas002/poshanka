@@ -51,6 +51,7 @@ impl FontContext {
         })
     }
 
+    /// The size of `markup` wrapped to `width_px` (and cut at `max_height_px`).
     pub fn measure_markup(
         &self,
         markup: &str,

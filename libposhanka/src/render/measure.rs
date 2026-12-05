@@ -8,10 +8,14 @@ const TEXT_GAP: f64 = 4.0;
 const ICON_GAP: f64 = 4.0;
 const PROGRESS_GAP: f64 = 4.0;
 
+/// Where a card's icon goes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct IconRect {
+    /// Left edge.
     pub x: f64,
+    /// Top edge.
     pub y: f64,
+    /// Side.
     pub size: f64,
 }
 
@@ -25,29 +29,43 @@ pub struct ProgressRect {
     pub fraction: f64,
 }
 
+/// A block of text and where it goes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TextBlock {
+    /// Its markup, templates filled in.
     pub markup: String,
+    /// Left edge.
     pub x: f64,
+    /// Top edge.
     pub y: f64,
+    /// Width.
     pub width: f64,
+    /// Height.
     pub height: f64,
 }
 
+/// A card laid out: its size and where each part goes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComputedCard {
+    /// Width, in pixels.
     pub width: u32,
+    /// Height, in pixels.
     pub height: u32,
+    /// The text blocks, top to bottom.
     pub blocks: Vec<TextBlock>,
+    /// Where the icon goes, if there is one.
     pub icon: Option<IconRect>,
     /// Icon metadata from the notification, carried through so `paint_computed`
     /// can resolve and rasterize the real icon (PNG/SVG) without needing the
     /// original `NotificationView`.
     pub icon_ref: Option<IconRef>,
+    /// The theme icon to use when the notification has none.
     pub fallback_icon_name: Option<String>,
+    /// Where the progress bar goes, if any.
     pub progress: Option<ProgressRect>,
 }
 
+/// Lays out `notification` in `style`.
 pub fn measure_card(
     style: &CardStyle,
     notification: &NotificationView,

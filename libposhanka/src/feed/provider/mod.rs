@@ -10,6 +10,7 @@ pub struct ProviderSpec {
 }
 
 impl ProviderSpec {
+    /// Whether a feed script or a command is configured.
     pub fn has_feed(&self) -> bool {
         self.exec.is_some() || self.command.is_some()
     }
@@ -24,3 +25,6 @@ impl From<&crate::model::SubscriberSpec> for ProviderSpec {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

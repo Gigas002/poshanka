@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicI32, Ordering};
 /// Write end of the pipe, for the handler.
 static PIPE_WRITE: AtomicI32 = AtomicI32::new(-1);
 
+#[allow(unsafe_code)] // write(2) from a signal handler.
 extern "C" fn on_signal(_: libc::c_int) {
     let fd = PIPE_WRITE.load(Ordering::Relaxed);
     if fd >= 0 {
@@ -26,6 +27,7 @@ extern "C" fn on_signal(_: libc::c_int) {
 /// Install handlers for `SIGTERM` and `SIGINT` and return a descriptor that
 /// becomes readable when one arrives; `None` (default handling kept) if that
 /// fails.
+#[allow(unsafe_code)] // pipe2(2) and sigaction(2) have no safe form in std.
 pub fn stop_signals() -> Option<OwnedFd> {
     let mut fds = [0; 2];
     // SAFETY: pipe2 fills `fds` with two new descriptors on success.

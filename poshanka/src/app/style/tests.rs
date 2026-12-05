@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use libposhanka::{NotificationView, StyleSource, Urgency};
 
-use super::style::OverrideStyleSource;
+use super::OverrideStyleSource;
 
 fn sample_view(app_id: &str, urgency: Urgency) -> NotificationView {
     NotificationView {

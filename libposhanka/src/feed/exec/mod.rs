@@ -94,6 +94,7 @@ pub(crate) fn run_feed_once(
 /// its subscription don't linger without a reader. (The signal follows the
 /// thread that spawned the script: the feed thread, which lives as long as
 /// poshanka.)
+#[allow(unsafe_code)] // `pre_exec` has no safe form.
 fn end_with_parent(cmd: &mut Command) {
     use rustix::process::{Signal, set_parent_process_death_signal};
     use std::os::unix::process::CommandExt;

@@ -69,3 +69,16 @@ weekly pull request, and every GitHub Actions update into another. **Why**: one 
 request a week to review, and the lockfile moves as a whole. **Alternatives**: majors in
 pull requests of their own (more pull requests). **Cost**: a major that breaks the build
 holds the whole group until it's fixed in that pull request.
+
+## 2026-12-06 The migration
+
+### Workspace lints; `unsafe` denied, not forbidden
+
+**Decision**: the workspace warns on `missing_docs` and denies `unsafe_code`; the three
+places that need it allow it with their safety argument: the feed script's
+`pre_exec` (the kernel ends the script with poshanka), the signal handler's `write(2)`, and
+installing it (`pipe2`, `sigaction`); its test raises the signal with `raise(3)`. **Why**:
+one place for the lints every crate follows; `forbid` cannot be lifted where the platform
+needs it, and those calls have no safe form in std. **Alternatives**: the `signal-hook`
+crate (a dependency for two calls); sending the signal to the process instead of `raise`
+in the test (another thread may take it after the test reads: it failed).

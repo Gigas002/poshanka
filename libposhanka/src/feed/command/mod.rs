@@ -5,17 +5,24 @@ use thiserror::Error;
 
 use super::provider::ProviderSpec;
 
+/// Why a provider command failed.
 #[derive(Debug, Error)]
 pub enum CommandError {
+    /// `[provider].command` is not set.
     #[error("provider command not configured")]
     NoCommand,
+    /// It could not be started.
     #[error("failed to spawn provider command: {0}")]
     Spawn(#[source] io::Error),
+    /// Its output could not be read.
     #[error("failed to read provider command output: {0}")]
     Io(#[source] io::Error),
+    /// It exited with a failure.
     #[error("provider command failed with {status}: {stderr}")]
     Status {
+        /// How it exited.
         status: std::process::ExitStatus,
+        /// What it wrote to standard error.
         stderr: String,
     },
 }
@@ -36,11 +43,13 @@ pub fn run_command(spec: &ProviderSpec, args: &[&str]) -> Result<String, Command
     check_output(output)
 }
 
+/// `close ID`: dismiss notification `id`.
 pub fn close(spec: &ProviderSpec, id: u32) -> Result<(), CommandError> {
     let id = id.to_string();
     run_command(spec, &["close", &id]).map(|_| ())
 }
 
+/// `activate ID [KEY]`: run action `key` of notification `id`, or its default.
 pub fn activate(spec: &ProviderSpec, id: u32, key: Option<&str>) -> Result<(), CommandError> {
     let id = id.to_string();
     match key {
@@ -49,6 +58,7 @@ pub fn activate(spec: &ProviderSpec, id: u32, key: Option<&str>) -> Result<(), C
     }
 }
 
+/// `input ID KIND`: report a gesture (`button_right`, `touch`, …) on notification `id`.
 pub fn input(spec: &ProviderSpec, id: u32, event_kind: &str) -> Result<(), CommandError> {
     let id = id.to_string();
     run_command(spec, &["input", &id, event_kind]).map(|_| ())

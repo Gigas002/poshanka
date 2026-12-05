@@ -64,7 +64,9 @@ pub trait StyleSource {
 
 /// Provider feed wired into the Wayland poll loop (wakeup fd + parsed signal channel).
 pub struct FeedHandle {
+    /// Readable when signals are waiting.
     pub wakeup: UnixStream,
+    /// The signals.
     pub rx: mpsc::Receiver<FeedSignal>,
 }
 

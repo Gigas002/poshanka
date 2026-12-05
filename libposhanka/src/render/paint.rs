@@ -15,12 +15,17 @@ use super::shape::rounded_rect;
 /// ARGB8888 SHM buffer in **BGRA** byte order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
+    /// Pixels across.
     pub width: u32,
+    /// Pixels down.
     pub height: u32,
+    /// Bytes per row.
     pub stride: i32,
+    /// The pixels, BGRA, premultiplied.
     pub data: Vec<u8>,
 }
 
+/// Lays out and paints `notification` in `style`.
 pub fn paint_card(
     style: &CardStyle,
     notification: &NotificationView,
@@ -30,6 +35,7 @@ pub fn paint_card(
     paint_computed(style, &computed, font)
 }
 
+/// Paints a card laid out by [`measure_card`](super::measure_card).
 pub fn paint_computed(
     style: &CardStyle,
     computed: &ComputedCard,

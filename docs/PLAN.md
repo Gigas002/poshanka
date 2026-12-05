@@ -64,7 +64,7 @@ messages; their targets name the new crates (`poshanka_wayland`, `poshanka_gui_u
 ### 1. The layered architecture
 
 - [x] 1.1 Dependencies updated (parley 0.14), dependabot grouped (31229a7, 46c516c).
-- [ ] 1.2 Workspace lints; public items documented; module folders; crate READMEs.
+- [x] 1.2 Workspace lints; public items documented; module folders; crate READMEs.
 - [ ] 1.3 `poshanka-gui-ui`: the renderer, icons, colors and the stack's composition, on
       plain values. Done when the 43 cards are identical.
 - [ ] 1.4 `poshanka-wayland`: the overlay and its events. Done when the live screens and
@@ -78,3 +78,7 @@ messages; their targets name the new crates (`poshanka_wayland`, `poshanka_gui_u
 
 - 1.1 31229a7: parley 0.13 to 0.14; 42 of the 43 cards identical; the right-to-left
   card's Hebrew words sit closer (46c516c corrects its description).
+- 1.2: lints in the workspace, `unsafe` denied and allowed at its three places (DECISIONS);
+  libposhanka's public items documented (144); `feed`'s modules, both `error`s and
+  poshanka's `app/style` (with the style tests from `app/tests.rs`) in folders, with tests
+  for the provider spec and the errors; READMEs for both crates.
