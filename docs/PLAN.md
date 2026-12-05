@@ -67,7 +67,8 @@ messages; their targets name the new crates (`poshanka_wayland`, `poshanka_gui_u
 - [x] 1.2 Workspace lints; public items documented; module folders; crate READMEs.
 - [x] 1.3 `poshanka-gui-ui`: the renderer, icons, colors and the stack's composition, on
       plain values. Done when the 43 cards are identical.
-- [ ] 1.4 `poshanka-wayland`: the overlay and its events. Done when the live screens and
+- [x] 1.4 `poshanka-wayland`: the overlay and its events; the loop and the start-up move
+      to poshanka (libposhanka may depend on neither). Done when the live screens and
       calls are identical.
 - [ ] 1.5 poshanka: the loop with its ports, `screens/stack` as state + view model + view,
       the start-up. Done when the live screens and calls are identical.
@@ -88,3 +89,8 @@ messages; their targets name the new crates (`poshanka_wayland`, `poshanka_gui_u
   pixels), so are the live screens and calls in headless sway. The render tests sit with
   their modules (markup, text, template, measure, paint, stack); new ones for shapes, the
   error and a template with links.
+- 1.4: `poshanka-wayland` holds the overlay (outputs, layer surfaces, buffers, the size
+  handshake, clicks and touches as events); the loop, `StyleSource` and the start-up
+  moved, as they were, to `poshanka/src/app/stack`; libposhanka keeps the model and the
+  provider. The live screens and calls are identical (twice); so are both outputs'
+  pixels and the paint count when an output is created while cards are shown.

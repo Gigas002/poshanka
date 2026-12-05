@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use libposhanka::{NotificationView, StyleSource, Urgency};
+use libposhanka::{NotificationView, Urgency};
+
+use crate::app::stack::StyleSource;
 
 use super::OverrideStyleSource;
 

@@ -1,8 +1,11 @@
+mod stack;
 mod style;
 
 use std::path::Path;
 
-use libposhanka::{ProviderSpec, SubscriberRun, run_subscriber};
+use libposhanka::ProviderSpec;
+
+use stack::SubscriberRun;
 
 use crate::settings::Settings;
 use crate::theme;
@@ -37,7 +40,7 @@ pub fn run(
         stop,
     };
 
-    match run_subscriber(run) {
+    match stack::run(run) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(err) => {
             tracing::error!(%err, "subscriber session ended with an error");

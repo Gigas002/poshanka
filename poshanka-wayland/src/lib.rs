@@ -1,195 +1,207 @@
-//! `zwlr_layer_shell_v1` overlay: one Wayland surface **per output** (or a
-//! single named output when `[layer].output` is set), holding the whole
-//! notification stack composed into one buffer.
+//! poshanka's overlay on Wayland: a `zwlr_layer_shell_v1` surface per output (or only the
+//! named one), showing one image, the whole stack of cards, anchored to a corner; pointer
+//! clicks and touches on it as plain [`Event`]s with their position. It knows nothing of
+//! notifications or of how the image was drawn.
 //!
-//! On every feed update, all visible cards are painted independently (via
-//! [`poshanka_gui_ui::paint_card`]) and then composed top-to-bottom into a
-//! single stack image (see [`poshanka_gui_ui::compose_stack`]); each output's surface
-//! is resized/repainted to that composed image. Per-card hit-testing for
-//! pointer/touch gestures is done against the composed image's recorded
-//! per-card extents ([`poshanka_gui_ui::CardRow`]), not against separate surfaces.
+//! [`Overlay::show`] keeps the image and puts it on every eligible output, now and as
+//! outputs appear; [`Overlay::hide`] takes the surfaces down. [`Overlay::wait`] sends what
+//! is queued, waits for the compositor or one of the caller's descriptors, and reads what
+//! arrived; [`Overlay::events`] hands over the gestures since.
+
+mod anchor;
+mod error;
 
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Write;
-use std::os::fd::{AsFd, OwnedFd};
-use std::os::unix::net::UnixStream;
-use std::sync::mpsc;
+use std::os::fd::{AsFd, BorrowedFd};
 
 use rustix::event::{PollFd, PollFlags, poll};
-use tracing::{debug, info, warn};
+use tracing::{debug, warn};
 use wayland_client::protocol::{
     wl_buffer, wl_compositor, wl_output, wl_pointer, wl_registry, wl_seat, wl_shm, wl_shm_pool,
     wl_surface, wl_touch,
 };
-use wayland_client::{Connection, Dispatch, QueueHandle};
+use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle};
 use wayland_protocols_wlr::layer_shell::v1::client::{
     zwlr_layer_shell_v1::{Layer, ZwlrLayerShellV1},
     zwlr_layer_surface_v1::{self, KeyboardInteractivity, ZwlrLayerSurfaceV1},
 };
 
-mod anchor;
-
-use anchor::Corner;
-use poshanka_gui_ui::{
-    Card, CardRow, CardStyle, FontContext, Frame, RenderError, StackedFrame, compose_stack,
-    paint_card,
-};
-
-use crate::error::PoshankaError;
-use crate::feed::{self, FeedSignal, NotificationState, ProviderSpec};
-use crate::model::{IconRef, NotificationView, RawIconData, SubscriberSpec};
+pub use anchor::Corner;
+pub use error::OverlayError;
 
 /// Linux input event codes for pointer buttons (`linux/input-event-codes.h`).
 const BTN_LEFT: u32 = 0x110;
 const BTN_RIGHT: u32 = 0x111;
 const BTN_MIDDLE: u32 = 0x112;
 
-/// Resolves the effective [`CardStyle`] for a notification, and reacts to a
-/// provider `reload` event by re-reading whatever config/theme backs it.
-///
-/// `libposhanka` never parses TOML or reads config paths (see
-/// ARCHITECTURE.md §1.1) — the `poshanka` binary implements this trait to
-/// apply theme + override-fragment merging over `app_id` / urgency.
-pub trait StyleSource {
-    /// Resolve the merged style for `notification` (app/urgency overrides applied).
-    fn style_for(&mut self, notification: &NotificationView) -> CardStyle;
+/// An image to show: premultiplied ARGB8888, **BGRA** in memory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Image {
+    /// Pixels across.
+    pub width: u32,
+    /// Pixels down.
+    pub height: u32,
+    /// Bytes per row.
+    pub stride: i32,
+    /// The pixels.
+    pub data: Vec<u8>,
+}
 
-    /// Re-read config/theme from disk after a provider `reload` event.
+/// Where the overlay goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OverlaySpec {
+    /// The corner it is anchored to.
+    pub corner: Corner,
+    /// Pixels from the screen's side edge.
+    pub margin: u32,
+    /// The layer: `background`, `bottom`, `top`, or anything else for `overlay`.
+    pub layer: String,
+    /// The output's name, or empty for every output.
+    pub output: String,
+}
+
+/// A pointer button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Button {
+    /// The primary button.
+    Left,
+    /// The secondary button.
+    Right,
+    /// The middle button.
+    Middle,
+}
+
+/// A gesture on the overlay, at a position in the shown image's pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Event {
+    /// A button was released over the overlay.
+    Click {
+        /// Which.
+        button: Button,
+        /// Where, across.
+        x: f64,
+        /// Where, down.
+        y: f64,
+    },
+    /// A finger touched the overlay.
+    Touch {
+        /// Where, across.
+        x: f64,
+        /// Where, down.
+        y: f64,
+    },
+}
+
+/// The overlay: the connection, its event queue, and the surfaces.
+pub struct Overlay {
+    queue: EventQueue<State>,
+    state: State,
+}
+
+impl Overlay {
+    /// Connects to the compositor named by the environment (`WAYLAND_DISPLAY`) and asks
+    /// for its globals; nothing is shown until [`Overlay::show`].
     ///
-    /// Implementations should log and keep the previous style on failure
-    /// rather than propagating an error into the Wayland loop.
-    fn reload(&mut self);
-}
+    /// # Errors
+    ///
+    /// [`OverlayError::Connect`] when there is no compositor to connect to.
+    pub fn connect(spec: OverlaySpec) -> Result<Self, OverlayError> {
+        let conn = Connection::connect_to_env()?;
+        let queue = conn.new_event_queue();
+        let qh = queue.handle();
+        conn.display().get_registry(&qh, ());
+        Ok(Self {
+            queue,
+            state: State::new(spec),
+        })
+    }
 
-/// Provider feed wired into the Wayland poll loop (wakeup fd + parsed signal channel).
-pub struct FeedHandle {
-    /// Readable when signals are waiting.
-    pub wakeup: UnixStream,
-    /// The signals.
-    pub rx: mpsc::Receiver<FeedSignal>,
-}
+    /// Shows `image` on every eligible output, now or once the compositor is ready, and on
+    /// outputs that appear later.
+    pub fn show(&mut self, image: Image) {
+        self.state.content = Some(image);
+        self.state.sync(&self.queue.handle());
+    }
 
-/// Runs the notification card stack until `stop` becomes readable (`Ok`),
-/// the compositor connection closes, or an unrecoverable protocol error
-/// occurs.
-pub fn run_overlay(
-    stack_spec: SubscriberSpec,
-    initial: Vec<NotificationView>,
-    feed: Option<FeedHandle>,
-    style_source: Box<dyn StyleSource>,
-    provider: ProviderSpec,
-    stop: Option<OwnedFd>,
-) -> Result<(), PoshankaError> {
-    let conn = Connection::connect_to_env()?;
-    let display = conn.display();
-    let mut event_queue = conn.new_event_queue();
-    let qh = event_queue.handle();
+    /// Takes the overlay down from every output.
+    pub fn hide(&mut self) {
+        self.state.content = None;
+        self.state.destroy_surfaces();
+    }
 
-    display.get_registry(&qh, ());
+    /// The gestures since the last call.
+    pub fn events(&mut self) -> Vec<Event> {
+        std::mem::take(&mut self.state.events)
+    }
 
-    let mut notifications = NotificationState::default();
-    notifications.replace(initial);
-
-    let mut state = AppState {
-        running: true,
-        corner: Corner::parse(&stack_spec.anchor),
-        base_margin: stack_spec.margin,
-        gap: stack_spec.stack_gap,
-        layer: parse_layer(&stack_spec.layer),
-        notifications,
-        feed,
-        style_source,
-        provider,
-        dirty: true,
-        compositor: None,
-        shm: None,
-        layer_shell: None,
-        seat: None,
-        pointer: None,
-        touch: None,
-        pointer_pos: None,
-        card_rows: Vec::new(),
-        output_filter: stack_spec.output.clone(),
-        outputs: HashMap::new(),
-        stack_surfaces: HashMap::new(),
-    };
-
-    loop {
-        event_queue
-            .flush()
-            .map_err(|e| PoshankaError::WaylandProtocol(format!("flush failed: {e}")))?;
-
-        event_queue
-            .dispatch_pending(&mut state)
-            .map_err(|e| PoshankaError::WaylandProtocol(format!("dispatch failed: {e}")))?;
-
-        if !state.running {
-            break;
-        }
-
-        state.drain_feed();
-        state.try_sync_stack(&qh);
-
-        let Some(read_guard) = event_queue.prepare_read() else {
-            continue;
+    /// Sends what is queued, waits until the compositor or one of `others` has something
+    /// to read (a signal interrupting the wait is not an error), reads the compositor's
+    /// events, and says which of `others` are readable.
+    ///
+    /// # Errors
+    ///
+    /// [`OverlayError::Protocol`] when the connection fails or the compositor sends an
+    /// error.
+    pub fn wait(&mut self, others: &[BorrowedFd<'_>]) -> Result<Vec<bool>, OverlayError> {
+        let protocol = |what: &str, e: &dyn std::fmt::Display| {
+            OverlayError::Protocol(format!("{what} failed: {e}"))
+        };
+        let read_guard = loop {
+            self.queue.flush().map_err(|e| protocol("flush", &e))?;
+            self.queue
+                .dispatch_pending(&mut self.state)
+                .map_err(|e| protocol("dispatch", &e))?;
+            if let Some(guard) = self.queue.prepare_read() {
+                break guard;
+            }
         };
 
-        let wayland_fd = read_guard.connection_fd();
-        let mut pollfds = vec![PollFd::from_borrowed_fd(wayland_fd, PollFlags::IN)];
-        if let Some(stop) = stop.as_ref() {
-            pollfds.push(PollFd::from_borrowed_fd(stop.as_fd(), PollFlags::IN));
-        }
-        if let Some(feed) = state.feed.as_mut() {
-            pollfds.push(PollFd::from_borrowed_fd(feed.wakeup.as_fd(), PollFlags::IN));
-        }
-
+        let mut pollfds = vec![PollFd::from_borrowed_fd(
+            read_guard.connection_fd(),
+            PollFlags::IN,
+        )];
+        pollfds.extend(
+            others
+                .iter()
+                .map(|fd| PollFd::from_borrowed_fd(*fd, PollFlags::IN)),
+        );
         loop {
             match poll(&mut pollfds, None) {
-                // A signal arrived (its handler may have made `stop` readable).
+                // A signal arrived (its handler may have made a descriptor readable).
                 Ok(0) | Err(rustix::io::Errno::INTR) => continue,
                 Ok(_) => break,
-                Err(e) => {
-                    return Err(PoshankaError::WaylandProtocol(format!("poll failed: {e}")));
-                }
+                Err(e) => return Err(protocol("poll", &e)),
             }
         }
-        if stop.is_some() && !pollfds[1].revents().is_empty() {
-            info!("stopping");
-            break;
-        }
+        let readable = pollfds[1..]
+            .iter()
+            .map(|fd| !fd.revents().is_empty())
+            .collect();
         drop(pollfds);
 
-        // `poll` may have woken us for the feed's wakeup fd alone, with nothing
-        // to read on the Wayland socket; `read` reports that as `WouldBlock`,
-        // not a protocol failure, since we only prepared the read speculatively.
+        // `poll` may have woken us for another descriptor alone, with nothing to read on
+        // the Wayland socket; `read` reports that as `WouldBlock`, not a protocol failure,
+        // since the read was only prepared speculatively.
         match read_guard.read() {
             Ok(_) => {}
             Err(wayland_client::backend::WaylandError::Io(e))
                 if e.kind() == std::io::ErrorKind::WouldBlock => {}
-            Err(e) => {
-                return Err(PoshankaError::WaylandProtocol(format!("read failed: {e}")));
-            }
+            Err(e) => return Err(protocol("read", &e)),
         }
-
-        event_queue
-            .dispatch_pending(&mut state)
-            .map_err(|e| PoshankaError::WaylandProtocol(format!("dispatch failed: {e}")))?;
-
-        state.drain_feed();
-        state.try_sync_stack(&qh);
-
-        if !state.running {
-            break;
-        }
+        self.queue
+            .dispatch_pending(&mut self.state)
+            .map_err(|e| protocol("dispatch", &e))?;
+        Ok(readable)
     }
 
-    for (_, stack) in state.stack_surfaces.drain() {
-        stack.destroy();
+    /// Takes the surfaces down and sends that, as far as the connection still allows.
+    pub fn close(mut self) {
+        self.state.destroy_surfaces();
+        // Best effort: the connection may be what ended the loop.
+        let _ = self.queue.flush();
     }
-    // Best effort: the connection may be what ended the loop.
-    let _ = event_queue.flush();
-    Ok(())
 }
 
 fn parse_layer(layer: &str) -> Layer {
@@ -201,42 +213,31 @@ fn parse_layer(layer: &str) -> Layer {
     }
 }
 
-struct AppState {
-    running: bool,
+struct State {
     corner: Corner,
     base_margin: u32,
-    gap: u32,
     layer: Layer,
-    notifications: NotificationState,
-    feed: Option<FeedHandle>,
-    style_source: Box<dyn StyleSource>,
-    /// `[provider].command` wiring used to fire non-blocking `close` /
-    /// `activate` / `input` calls in response to pointer and touch gestures.
-    provider: ProviderSpec,
-    /// Set whenever the notification list (or, on reload, its styling) may
-    /// have changed and the surface stack needs re-syncing.
-    dirty: bool,
+    /// The image to show, if any.
+    content: Option<Image>,
+    /// Gestures not handed over yet.
+    events: Vec<Event>,
     compositor: Option<wl_compositor::WlCompositor>,
     shm: Option<wl_shm::WlShm>,
     layer_shell: Option<ZwlrLayerShellV1>,
     seat: Option<wl_seat::WlSeat>,
     pointer: Option<wl_pointer::WlPointer>,
     touch: Option<wl_touch::WlTouch>,
-    /// Last known pointer position, in the focused surface's local
-    /// coordinates (cleared on `Leave`). Since every output's surface shows
-    /// the identical composed stack, only the position — not which output —
-    /// is needed to resolve a card via [`AppState::card_at`].
+    /// Last known pointer position, in the focused surface's local coordinates (cleared
+    /// on `Leave`). Every output's surface shows the same image, so the position alone
+    /// says where the gesture landed.
     pointer_pos: Option<(f64, f64)>,
-    /// Per-card extents within the composed stack image, from the most
-    /// recent [`AppState::try_sync_stack`] — shared by every output surface.
-    card_rows: Vec<CardRow>,
-    /// `[layer].output` config: empty means "every connected output";
-    /// otherwise the `wl_output` name to match (see [`OutputEntry`]).
+    /// `[layer].output`: empty means every connected output; otherwise the `wl_output`
+    /// name to match (see [`OutputEntry`]).
     output_filter: String,
     /// Known `wl_output` globals, keyed by `wl_registry` name.
     outputs: HashMap<u32, OutputEntry>,
-    /// Live per-output stack surfaces, keyed by `wl_registry` output name.
-    stack_surfaces: HashMap<u32, StackSurface>,
+    /// Live per-output surfaces, keyed by `wl_registry` output name.
+    surfaces: HashMap<u32, StackSurface>,
 }
 
 /// A bound `wl_output` global and its name (from the `wl_output::Event::Name`
@@ -246,8 +247,7 @@ struct OutputEntry {
     name: Option<String>,
 }
 
-/// One output's layer-shell surface and SHM buffer state, holding the whole
-/// composed notification stack.
+/// One output's layer-shell surface and SHM buffer state, holding the whole image.
 struct StackSurface {
     surface: wl_surface::WlSurface,
     layer_surface: ZwlrLayerSurfaceV1,
@@ -259,12 +259,12 @@ struct StackSurface {
     unanswered: Vec<(u32, u32)>,
     /// Whether at least one configure has been acked for `requested_size`.
     configured: bool,
-    /// Frame content to paint once the next configure is acked.
-    pending_frame: Option<Frame>,
-    /// The frame last painted, repainted when the compositor configures the
+    /// Image to paint once the next configure is acked.
+    pending_frame: Option<Image>,
+    /// The image last painted, repainted when the compositor configures the
     /// surface again without new content (sway sends a second configure
     /// right after a surface is first mapped).
-    shown_frame: Option<Frame>,
+    shown_frame: Option<Image>,
     margin: (i32, i32, i32, i32),
     /// Backing file of the attached buffer, kept until the next paint.
     pool_file: Option<File>,
@@ -273,29 +273,24 @@ struct StackSurface {
     buffer: Option<wl_buffer::WlBuffer>,
 }
 
-impl AppState {
-    fn drain_feed(&mut self) {
-        let Some(feed) = self.feed.as_mut() else {
-            return;
-        };
-        crate::feed::drain_wakeup(&mut feed.wakeup);
-
-        let mut changed = false;
-        while let Ok(signal) = feed.rx.try_recv() {
-            changed = true;
-            match signal {
-                FeedSignal::Items(items) => {
-                    self.notifications.replace(items);
-                    info!(count = self.notifications.len(), "feed update");
-                }
-                FeedSignal::Reload => {
-                    info!("feed reload event");
-                    self.style_source.reload();
-                }
-            }
-        }
-        if changed {
-            self.dirty = true;
+impl State {
+    fn new(spec: OverlaySpec) -> Self {
+        Self {
+            corner: spec.corner,
+            base_margin: spec.margin,
+            layer: parse_layer(&spec.layer),
+            content: None,
+            events: Vec::new(),
+            compositor: None,
+            shm: None,
+            layer_shell: None,
+            seat: None,
+            pointer: None,
+            touch: None,
+            pointer_pos: None,
+            output_filter: spec.output,
+            outputs: HashMap::new(),
+            surfaces: HashMap::new(),
         }
     }
 
@@ -303,9 +298,8 @@ impl AppState {
         self.compositor.is_some() && self.shm.is_some() && self.layer_shell.is_some()
     }
 
-    /// Whether `entry` should get a card stack: every output when
-    /// `[layer].output` is empty, otherwise only the output whose
-    /// `wl_output::Event::Name` matches it exactly.
+    /// Whether `entry` should get a surface: every output when `[layer].output` is empty,
+    /// otherwise only the output whose `wl_output::Event::Name` matches it exactly.
     fn output_matches(&self, entry: &OutputEntry) -> bool {
         if self.output_filter.is_empty() {
             return true;
@@ -322,80 +316,35 @@ impl AppState {
             .collect()
     }
 
-    /// Resolve the notification `id` (if any) whose card contains `pos`, in
-    /// the composed stack image's local coordinates.
-    fn card_at(&self, pos: (f64, f64)) -> Option<u32> {
-        let (x, y) = pos;
-        if x < 0.0 || y < 0.0 {
-            return None;
+    fn destroy_surfaces(&mut self) {
+        for (_, surface) in self.surfaces.drain() {
+            surface.destroy();
         }
-        self.card_rows
-            .iter()
-            .find(|row| {
-                x >= f64::from(row.x_start)
-                    && x < f64::from(row.x_end)
-                    && y >= f64::from(row.y_start)
-                    && y < f64::from(row.y_end)
-            })
-            .map(|row| row.id)
     }
 
-    /// Render every visible notification, compose them into one stack image,
-    /// and sync that image (and each eligible output's surface) to match.
-    fn try_sync_stack(&mut self, qh: &QueueHandle<Self>) {
-        if !self.dirty || !self.globals_ready() {
+    /// Puts the image on every eligible output (taking it off the others), once the
+    /// compositor's globals are bound.
+    fn sync(&mut self, qh: &QueueHandle<Self>) {
+        if !self.globals_ready() {
             return;
         }
-        self.dirty = false;
-
-        let items: Vec<NotificationView> = self.notifications.items().to_vec();
+        let Some(image) = self.content.clone() else {
+            return;
+        };
         let output_keys = self.eligible_output_keys();
         let keep_keys: HashSet<u32> = output_keys.iter().copied().collect();
 
         let stale: Vec<u32> = self
-            .stack_surfaces
+            .surfaces
             .keys()
             .copied()
             .filter(|key| !keep_keys.contains(key))
             .collect();
         for key in stale {
-            if let Some(stack) = self.stack_surfaces.remove(&key) {
-                stack.destroy();
+            if let Some(surface) = self.surfaces.remove(&key) {
+                surface.destroy();
             }
         }
-
-        let mut rendered: Vec<StackedFrame> = Vec::with_capacity(items.len());
-        for view in &items {
-            let style = self.style_source.style_for(view);
-            match render_frame(&style, view) {
-                Ok(frame) => rendered.push(StackedFrame {
-                    id: view.id,
-                    frame,
-                    margin: style.margin,
-                }),
-                Err(err) => {
-                    warn!(id = view.id, %err, "failed to render notification card; skipping");
-                }
-            }
-        }
-
-        if rendered.is_empty() {
-            self.card_rows.clear();
-            for (_, stack) in self.stack_surfaces.drain() {
-                stack.destroy();
-            }
-            return;
-        }
-
-        // Bottom-anchored corners put the first (provider-order) card
-        // nearest the screen edge — i.e. painted last (bottommost) in the
-        // composed image — matching the old per-surface margin behavior.
-        if !self.corner.is_top() {
-            rendered.reverse();
-        }
-
-        let (composed, rows) = compose_stack(&rendered, self.gap, self.corner.is_right());
-        self.card_rows = rows;
 
         let margin = self.corner.margins(self.base_margin, 0);
 
@@ -412,7 +361,7 @@ impl AppState {
                 qh,
                 output_key,
                 &output,
-                composed.clone(),
+                image.clone(),
                 margin,
                 &compositor,
                 &layer_shell,
@@ -427,13 +376,13 @@ impl AppState {
         qh: &QueueHandle<Self>,
         output_key: u32,
         output: &wl_output::WlOutput,
-        frame: Frame,
+        frame: Image,
         margin: (i32, i32, i32, i32),
         compositor: &wl_compositor::WlCompositor,
         layer_shell: &ZwlrLayerShellV1,
         shm: &wl_shm::WlShm,
     ) {
-        if let Some(stack) = self.stack_surfaces.get_mut(&output_key) {
+        if let Some(stack) = self.surfaces.get_mut(&output_key) {
             let size_changed = stack.requested_size != (frame.width, frame.height);
             let margin_changed = stack.margin != margin;
 
@@ -480,7 +429,7 @@ impl AppState {
         layer_surface.set_size(frame.width, frame.height);
         surface.commit();
 
-        self.stack_surfaces.insert(
+        self.surfaces.insert(
             output_key,
             StackSurface {
                 surface,
@@ -511,7 +460,7 @@ impl AppState {
         let Some(shm) = self.shm.clone() else {
             return;
         };
-        let Some(stack) = self.stack_surfaces.get_mut(&output_key) else {
+        let Some(stack) = self.surfaces.get_mut(&output_key) else {
             return;
         };
 
@@ -563,76 +512,20 @@ impl AppState {
 
     fn on_closed(&mut self, output_key: u32) {
         debug!(output_key, "layer surface closed by compositor");
-        if let Some(stack) = self.stack_surfaces.remove(&output_key) {
+        if let Some(stack) = self.surfaces.remove(&output_key) {
             stack.destroy();
         }
         self.pointer_pos = None;
     }
-
-    /// Layer B — whole-card shortcut for a primary-button click: `activate`
-    /// when the notification advertises actions, otherwise `close`.
-    fn handle_pointer_click(&self, id: u32, button: u32) {
-        match button {
-            BTN_LEFT => {
-                let has_actions = self
-                    .notifications
-                    .items()
-                    .iter()
-                    .any(|item| item.id == id && item.has_actions);
-                if has_actions {
-                    self.spawn_provider_command(ProviderAction::Activate(id));
-                } else {
-                    self.spawn_provider_command(ProviderAction::Close(id));
-                }
-            }
-            BTN_RIGHT => self.spawn_provider_command(ProviderAction::Input(id, "button_right")),
-            BTN_MIDDLE => self.spawn_provider_command(ProviderAction::Input(id, "button_middle")),
-            _ => {}
-        }
-    }
-
-    /// Layer A — report a touch tap as a generic `input` gesture; notred
-    /// resolves `on_touch` (or default policy) from its own config.
-    fn handle_touch_down(&self, id: u32) {
-        self.spawn_provider_command(ProviderAction::Input(id, "touch"));
-    }
-
-    /// Fire a `[provider].command` mutation on a dedicated thread so a slow
-    /// or hung provider CLI never blocks the Wayland poll loop.
-    fn spawn_provider_command(&self, action: ProviderAction) {
-        let provider = self.provider.clone();
-        std::thread::spawn(move || {
-            let (id, result) = match action {
-                ProviderAction::Close(id) => (id, feed::close(&provider, id)),
-                ProviderAction::Activate(id) => (id, feed::activate(&provider, id, None)),
-                ProviderAction::Input(id, kind) => (id, feed::input(&provider, id, kind)),
-            };
-            if let Err(err) = result {
-                warn!(id, %err, "provider command failed");
-            }
-        });
-    }
-}
-
-/// A gesture-triggered `[provider].command` mutation, dispatched off the
-/// Wayland thread by [`AppState::spawn_provider_command`].
-enum ProviderAction {
-    /// Layer B whole-card shortcut: dismiss a notification without actions.
-    Close(u32),
-    /// Layer B whole-card shortcut: `activate` without a key. notred runs the
-    /// `default` action, or dismisses a notification that offers none.
-    Activate(u32),
-    /// Layer A gesture report: `button_left` | `button_middle` | `button_right` | `touch`.
-    Input(u32, &'static str),
 }
 
 impl StackSurface {
     fn paint_frame(
         &mut self,
         shm: &wl_shm::WlShm,
-        qh: &QueueHandle<AppState>,
-        frame: &Frame,
-    ) -> Result<(), PoshankaError> {
+        qh: &QueueHandle<State>,
+        frame: &Image,
+    ) -> Result<(), OverlayError> {
         self.write_buffer(
             shm,
             qh,
@@ -646,14 +539,14 @@ impl StackSurface {
     }
 
     /// Fully transparent buffer, used only if the compositor configures a
-    /// size that doesn't match the composed stack image (rare).
+    /// size that doesn't match the image (rare).
     fn paint_fallback(
         &mut self,
         shm: &wl_shm::WlShm,
-        qh: &QueueHandle<AppState>,
+        qh: &QueueHandle<State>,
         width: u32,
         height: u32,
-    ) -> Result<(), PoshankaError> {
+    ) -> Result<(), OverlayError> {
         let stride = width.saturating_mul(4) as i32;
         let size = (stride as u64).saturating_mul(u64::from(height));
         let data = vec![0u8; size as usize];
@@ -663,30 +556,25 @@ impl StackSurface {
     fn write_buffer(
         &mut self,
         shm: &wl_shm::WlShm,
-        qh: &QueueHandle<AppState>,
+        qh: &QueueHandle<State>,
         width: u32,
         height: u32,
         stride: i32,
         data: &[u8],
-    ) -> Result<(), PoshankaError> {
+    ) -> Result<(), OverlayError> {
         let size = (stride as u64).saturating_mul(u64::from(height));
 
         // The previous buffer is destroyed when the compositor releases it.
         self.buffer.take();
         self.pool_file.take();
 
-        let mut file = tempfile::tempfile_in("/dev/shm").map_err(|source| PoshankaError::Io {
+        let shm_error = |source| OverlayError::Io {
             path: std::path::PathBuf::from("/dev/shm"),
             source,
-        })?;
-        file.write_all(data).map_err(|source| PoshankaError::Io {
-            path: std::path::PathBuf::from("/dev/shm"),
-            source,
-        })?;
-        file.flush().map_err(|source| PoshankaError::Io {
-            path: std::path::PathBuf::from("/dev/shm"),
-            source,
-        })?;
+        };
+        let mut file = tempfile::tempfile_in("/dev/shm").map_err(shm_error)?;
+        file.write_all(data).map_err(shm_error)?;
+        file.flush().map_err(shm_error)?;
 
         let pool = shm.create_pool(file.as_fd(), size as i32, qh, ());
         let buffer = pool.create_buffer(
@@ -723,45 +611,7 @@ impl StackSurface {
     }
 }
 
-fn render_frame(style: &CardStyle, notification: &NotificationView) -> Result<Frame, RenderError> {
-    let font = FontContext::new(&style.font_name, style.font_size)?;
-    paint_card(style, &card(notification), &font)
-}
-
-/// What `notification`'s card shows.
-fn card(notification: &NotificationView) -> Card {
-    Card {
-        id: notification.id,
-        app_id: notification.app_id.clone(),
-        summary: notification.summary.clone(),
-        body: notification.body.clone(),
-        body_markup: notification.body_markup,
-        icon: notification.icon.as_ref().map(icon),
-        progress: notification.progress,
-        desktop_entry: notification.desktop_entry.clone(),
-    }
-}
-
-fn icon(icon: &IconRef) -> poshanka_gui_ui::IconRef {
-    poshanka_gui_ui::IconRef {
-        name: icon.name.clone(),
-        path: icon.path.clone(),
-        raw: icon
-            .raw
-            .as_ref()
-            .map(|raw: &RawIconData| poshanka_gui_ui::RawIconData {
-                width: raw.width,
-                height: raw.height,
-                rowstride: raw.rowstride,
-                has_alpha: raw.has_alpha,
-                bits_per_sample: raw.bits_per_sample,
-                channels: raw.channels,
-                data_base64: raw.data_base64.clone(),
-            }),
-    }
-}
-
-impl Dispatch<wl_registry::WlRegistry, ()> for AppState {
+impl Dispatch<wl_registry::WlRegistry, ()> for State {
     fn event(
         state: &mut Self,
         registry: &wl_registry::WlRegistry,
@@ -784,18 +634,18 @@ impl Dispatch<wl_registry::WlRegistry, ()> for AppState {
                         (),
                     );
                     state.compositor = Some(compositor);
-                    state.try_sync_stack(qh);
+                    state.sync(qh);
                 }
                 "wl_shm" => {
                     let shm = registry.bind::<wl_shm::WlShm, _, _>(name, 1.min(version), qh, ());
                     state.shm = Some(shm);
-                    state.try_sync_stack(qh);
+                    state.sync(qh);
                 }
                 "zwlr_layer_shell_v1" => {
                     let shell =
                         registry.bind::<ZwlrLayerShellV1, _, _>(name, 4.min(version), qh, ());
                     state.layer_shell = Some(shell);
-                    state.try_sync_stack(qh);
+                    state.sync(qh);
                 }
                 "wl_seat" => {
                     let seat = registry.bind::<wl_seat::WlSeat, _, _>(name, 7.min(version), qh, ());
@@ -819,14 +669,13 @@ impl Dispatch<wl_registry::WlRegistry, ()> for AppState {
                     // No filter configured: this output is eligible immediately,
                     // without waiting for a `Name` event.
                     if state.output_filter.is_empty() {
-                        state.dirty = true;
+                        state.sync(qh);
                     }
-                    state.try_sync_stack(qh);
                 }
                 _ => {}
             },
             wl_registry::Event::GlobalRemove { name } if state.outputs.remove(&name).is_some() => {
-                if let Some(stack) = state.stack_surfaces.remove(&name) {
+                if let Some(stack) = state.surfaces.remove(&name) {
                     stack.destroy();
                 }
             }
@@ -835,7 +684,7 @@ impl Dispatch<wl_registry::WlRegistry, ()> for AppState {
     }
 }
 
-impl Dispatch<wl_output::WlOutput, u32> for AppState {
+impl Dispatch<wl_output::WlOutput, u32> for State {
     fn event(
         state: &mut Self,
         _output: &wl_output::WlOutput,
@@ -851,12 +700,11 @@ impl Dispatch<wl_output::WlOutput, u32> for AppState {
             return;
         };
         entry.name = Some(name);
-        state.dirty = true;
-        state.try_sync_stack(qh);
+        state.sync(qh);
     }
 }
 
-impl Dispatch<wl_seat::WlSeat, ()> for AppState {
+impl Dispatch<wl_seat::WlSeat, ()> for State {
     fn event(
         state: &mut Self,
         seat: &wl_seat::WlSeat,
@@ -883,7 +731,7 @@ impl Dispatch<wl_seat::WlSeat, ()> for AppState {
     }
 }
 
-impl Dispatch<wl_pointer::WlPointer, ()> for AppState {
+impl Dispatch<wl_pointer::WlPointer, ()> for State {
     fn event(
         state: &mut Self,
         _pointer: &wl_pointer::WlPointer,
@@ -897,10 +745,8 @@ impl Dispatch<wl_pointer::WlPointer, ()> for AppState {
                 surface_x,
                 surface_y,
                 ..
-            } => {
-                state.pointer_pos = Some((surface_x, surface_y));
             }
-            wl_pointer::Event::Motion {
+            | wl_pointer::Event::Motion {
                 surface_x,
                 surface_y,
                 ..
@@ -921,10 +767,14 @@ impl Dispatch<wl_pointer::WlPointer, ()> for AppState {
                 if button_state != wl_pointer::ButtonState::Released {
                     return;
                 }
-                if let Some(pos) = state.pointer_pos
-                    && let Some(id) = state.card_at(pos)
-                {
-                    state.handle_pointer_click(id, button);
+                let button = match button {
+                    BTN_LEFT => Button::Left,
+                    BTN_RIGHT => Button::Right,
+                    BTN_MIDDLE => Button::Middle,
+                    _ => return,
+                };
+                if let Some((x, y)) = state.pointer_pos {
+                    state.events.push(Event::Click { button, x, y });
                 }
             }
             _ => {}
@@ -932,7 +782,7 @@ impl Dispatch<wl_pointer::WlPointer, ()> for AppState {
     }
 }
 
-impl Dispatch<wl_touch::WlTouch, ()> for AppState {
+impl Dispatch<wl_touch::WlTouch, ()> for State {
     fn event(
         state: &mut Self,
         _touch: &wl_touch::WlTouch,
@@ -941,15 +791,13 @@ impl Dispatch<wl_touch::WlTouch, ()> for AppState {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let wl_touch::Event::Down { x, y, .. } = event
-            && let Some(id) = state.card_at((x, y))
-        {
-            state.handle_touch_down(id);
+        if let wl_touch::Event::Down { x, y, .. } = event {
+            state.events.push(Event::Touch { x, y });
         }
     }
 }
 
-impl Dispatch<ZwlrLayerSurfaceV1, u32> for AppState {
+impl Dispatch<ZwlrLayerSurfaceV1, u32> for State {
     fn event(
         state: &mut Self,
         layer_surface: &ZwlrLayerSurfaceV1,
@@ -971,7 +819,7 @@ impl Dispatch<ZwlrLayerSurfaceV1, u32> for AppState {
     }
 }
 
-impl Dispatch<wl_surface::WlSurface, u32> for AppState {
+impl Dispatch<wl_surface::WlSurface, u32> for State {
     fn event(
         _: &mut Self,
         _: &wl_surface::WlSurface,
@@ -983,14 +831,14 @@ impl Dispatch<wl_surface::WlSurface, u32> for AppState {
     }
 }
 
-wayland_client::delegate_noop!(AppState: ignore wl_compositor::WlCompositor);
-wayland_client::delegate_noop!(AppState: ignore wl_shm::WlShm);
-wayland_client::delegate_noop!(AppState: ignore wl_shm_pool::WlShmPool);
+wayland_client::delegate_noop!(State: ignore wl_compositor::WlCompositor);
+wayland_client::delegate_noop!(State: ignore wl_shm::WlShm);
+wayland_client::delegate_noop!(State: ignore wl_shm_pool::WlShmPool);
 
 /// A released buffer is never painted into again (each paint makes a new
 /// one), so it is destroyed; otherwise the compositor would keep its memory
 /// for as long as poshanka runs.
-impl Dispatch<wl_buffer::WlBuffer, ()> for AppState {
+impl Dispatch<wl_buffer::WlBuffer, ()> for State {
     fn event(
         _: &mut Self,
         buffer: &wl_buffer::WlBuffer,
@@ -1004,7 +852,7 @@ impl Dispatch<wl_buffer::WlBuffer, ()> for AppState {
         }
     }
 }
-wayland_client::delegate_noop!(AppState: ignore ZwlrLayerShellV1);
+wayland_client::delegate_noop!(State: ignore ZwlrLayerShellV1);
 
 #[cfg(test)]
 mod tests;

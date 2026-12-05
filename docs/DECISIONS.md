@@ -95,3 +95,17 @@ libposhanka depends on it to paint. **Why**: CRATES.md gives the design system n
 workspace dependency, so it cannot name a notification; the frontend's view model turns a
 notification into a card. **Alternatives**: the design system depends on libposhanka (the
 look would follow the domain's types; the rules forbid it).
+
+### poshanka-wayland shows an image; the loop moves to poshanka
+
+**Decision**: the platform crate's `Overlay` shows one image (the composed stack) on every
+eligible output, keeps it, and puts it on outputs that appear or get their name later; it
+reports released pointer buttons and touches as events with their position. The loop
+that painted cards in libposhanka moved to poshanka (`app/stack`) in the same step, with
+`StyleSource` and the start-up, since libposhanka may depend on neither new crate; it
+asks the overlay to `wait` on its own descriptors (the stop pipe, the feed's wakeup).
+libposhanka keeps the model and the provider and loses `PoshankaError`. **Why**:
+CRATES.md: the platform crate knows nothing of notifications, and the domain nothing of
+Wayland. A new output used to have every card painted again; it now gets the kept image,
+the same pixels (checked with an output created in a headless sway). **Alternatives**:
+the overlay calls back into the frontend to paint (a callback per output for one image).

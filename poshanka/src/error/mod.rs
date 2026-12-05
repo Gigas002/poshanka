@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use thiserror::Error;
 
-/// Why the config or theme could not be used.
+/// Why the config or theme could not be used, or the stack stopped.
 #[derive(Debug, Error)]
 pub enum Error {
     /// A file at `path` could not be read.
@@ -22,6 +22,10 @@ pub enum Error {
     /// The theme or an override fragment is wrong.
     #[error("invalid theme: {0}")]
     Theme(String),
+
+    /// The overlay failed.
+    #[error(transparent)]
+    Overlay(#[from] poshanka_wayland::OverlayError),
 
     /// A color isn't `#RRGGBB[AA]`.
     #[error("invalid color: {0}")]

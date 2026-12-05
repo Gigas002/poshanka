@@ -11,7 +11,7 @@ onto this repository, and what doesn't follow them yet.
 | Crate | Layer | Status | Owns |
 | ----- | ----- | ------ | ---- |
 | `libposhanka` | Domain and use cases | exists | The popup model and the provider feed (notifications from notred); headless |
-| `poshanka-wayland` | Platform (Wayland) | planned | The Wayland connection: layer-shell surfaces, buffers, outputs, pointer input as plain events (today `libposhanka/src/wayland`, `subscriber/`) |
+| `poshanka-wayland` | Platform (Wayland) | exists | The Wayland connection: a layer-shell surface per output (or the named one) showing one image, its buffers and size handshake, clicks and touches as plain events |
 | `poshanka-gui-ui` | Design system | exists | The look, from plain values: `tokens/` (colors, the style's choices), `atoms/` (text and markup, icons, shapes), `molecules/` (a card measured and painted, a stack of cards composed) |
 | `poshanka` | Frontend | exists | The binary: cli, config, settings, logger, signals, the loop, the popups' screen (state, view model, view) and card widgets |
 
@@ -24,12 +24,7 @@ The code predates these rules; the refactor that brings it here comes next (the 
 2026-12-05). Until it lands, this is what differs. Nothing here excuses new code from a rule:
 new code follows the rules, and a change that touches an item below moves it toward them.
 
-- **New crates** to create: `poshanka-wayland`.
-- **Manifests against [CRATES.md](CRATES.md)** (`check_crates.py`, run 2026-12-05 on the code as it was):
-  - `libposhanka` depends on `poshanka-gui-ui`, which it may not (the overlay paints with it until it moves, docs/PLAN.md step 1.4)
-  - `libposhanka` depends on `wayland-client`, restricted to other crates
-  - `libposhanka` depends on `wayland-protocols-wlr`, restricted to other crates
-- **GUI** (§4.1): the Wayland connection, buffers and input move into the platform crate, out of the headless library; the frontend gets screens as state + `view_model/` + `view/`, reaching the platform through ports; UI tests by layer (§7.8).
+- **GUI** (§4.1): the frontend's loop (`poshanka/src/app/stack`) becomes screens as state + `view_model/` + `view/`, reaching the platform through ports; UI tests by layer (§7.8).
 - **Tooling** from the template: `scripts/gates.sh` (with the `crates` gate, `scripts/check_crates.py`), `stress.sh`, `coverage.sh` and `measure.py`. Until then, the commands in AGENTS.md.
 - **Tests**: hand-written fakes at ports (§7.7) wherever a test needs time, input, a terminal or a service.
 

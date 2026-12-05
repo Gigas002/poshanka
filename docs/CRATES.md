@@ -23,7 +23,7 @@ flowchart TD
         poshanka_gui_ui[poshanka-gui-ui]
     end
     subgraph l2 [Platform: the Wayland connection]
-        poshanka_wayland[poshanka-wayland: planned]
+        poshanka_wayland[poshanka-wayland]
     end
     subgraph l3 [Domain and use cases]
         libposhanka[libposhanka]
@@ -63,7 +63,7 @@ flowchart TD
 | Crate | Layer | Owns | Never |
 | ----- | ----- | ---- | ----- |
 | `libposhanka` | Domain and use cases | The popup model and the provider feed (notifications from notred); headless | Wayland, drawing |
-| `poshanka-wayland` (planned) | Platform (Wayland) | The Wayland connection: layer-shell surfaces, buffers, outputs, pointer input as plain events (today `libposhanka/src/wayland`, `subscriber/`) | the popup model, the look |
+| `poshanka-wayland` | Platform (Wayland) | The Wayland connection: a layer-shell surface per output (or the named one) showing one image, its buffers and size handshake, clicks and touches as plain events | the popup model, the look |
 | `poshanka-gui-ui` | Design system | The look, from plain values: colors and the style's choices, text and markup, icons, shapes, a card measured and painted, a stack of cards composed | domain types, the Wayland connection |
 | `poshanka` | Frontend | The binary: cli, config, settings, logger, signals, the loop, the popups' screen (state, view model, view) and card widgets | the popup rules, protocol code |
 

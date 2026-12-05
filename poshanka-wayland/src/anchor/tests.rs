@@ -1,4 +1,4 @@
-use super::anchor::Corner;
+use super::Corner;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::Anchor;
 
 // ── Corner::parse ──────────────────────────────────────────────────────────────
