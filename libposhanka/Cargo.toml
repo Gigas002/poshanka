@@ -12,7 +12,7 @@ icons = ["dep:resvg", "dep:base64-ng", "vello_cpu/png"]
 
 [dependencies]
 base64-ng = { version = "2", optional = true }
-parley = "0.13"
+parley = "0.14"
 resvg = { version = "0.50", optional = true }
 rustix = { version = "1", features = ["event", "process"] }
 serde = { version = "1", features = ["derive"] }
