@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The renderer, the icons, the colors and the stack's composition moved from `libposhanka` into a new crate, `poshanka-gui-ui`, which draws from plain values (`CardStyle`, `Card`); cards look the same. Its debug logs name it (`poshanka_gui_ui`).
 - Rendering migrated from Cairo/Pango to pure-Rust [vello_cpu](https://github.com/linebender/vello) (rasterization) and [parley](https://github.com/linebender/parley) (text layout); the only remaining system dependency is fontconfig for font discovery.
 - Pango markup is now parsed in-crate. Supported: `b`, `i`, `u`, `s`, `tt`, `big`, `small`, `sub`, `sup`, `span` (font/family/size/style/weight/foreground/alpha/underline/strikethrough attributes). Other `span` attributes (e.g. `background`) are ignored.
 - `libposhanka`: `load_icon_surface`/`load_icon_surface_from_raw` are now `load_icon_pixmap`/`load_icon_pixmap_from_raw` and return `vello_cpu::Pixmap`.

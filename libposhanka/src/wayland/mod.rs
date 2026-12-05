@@ -3,11 +3,11 @@
 //! notification stack composed into one buffer.
 //!
 //! On every feed update, all visible cards are painted independently (via
-//! [`crate::render::paint_card`]) and then composed top-to-bottom into a
-//! single stack image (see `compose::compose_stack`); each output's surface
+//! [`poshanka_gui_ui::paint_card`]) and then composed top-to-bottom into a
+//! single stack image (see [`poshanka_gui_ui::compose_stack`]); each output's surface
 //! is resized/repainted to that composed image. Per-card hit-testing for
 //! pointer/touch gestures is done against the composed image's recorded
-//! per-card extents (`compose::CardRow`), not against separate surfaces.
+//! per-card extents ([`poshanka_gui_ui::CardRow`]), not against separate surfaces.
 
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -29,16 +29,16 @@ use wayland_protocols_wlr::layer_shell::v1::client::{
 };
 
 mod anchor;
-mod compose;
-mod stack;
 
 use anchor::Corner;
-use compose::{CardRow, StackedFrame, compose_stack};
+use poshanka_gui_ui::{
+    Card, CardRow, CardStyle, FontContext, Frame, RenderError, StackedFrame, compose_stack,
+    paint_card,
+};
 
 use crate::error::PoshankaError;
 use crate::feed::{self, FeedSignal, NotificationState, ProviderSpec};
-use crate::model::{CardStyle, NotificationView, SubscriberSpec};
-use crate::render::{FontContext, Frame, paint_card};
+use crate::model::{IconRef, NotificationView, RawIconData, SubscriberSpec};
 
 /// Linux input event codes for pointer buttons (`linux/input-event-codes.h`).
 const BTN_LEFT: u32 = 0x110;
@@ -723,12 +723,42 @@ impl StackSurface {
     }
 }
 
-fn render_frame(
-    style: &CardStyle,
-    notification: &NotificationView,
-) -> Result<Frame, PoshankaError> {
+fn render_frame(style: &CardStyle, notification: &NotificationView) -> Result<Frame, RenderError> {
     let font = FontContext::new(&style.font_name, style.font_size)?;
-    paint_card(style, notification, &font)
+    paint_card(style, &card(notification), &font)
+}
+
+/// What `notification`'s card shows.
+fn card(notification: &NotificationView) -> Card {
+    Card {
+        id: notification.id,
+        app_id: notification.app_id.clone(),
+        summary: notification.summary.clone(),
+        body: notification.body.clone(),
+        body_markup: notification.body_markup,
+        icon: notification.icon.as_ref().map(icon),
+        progress: notification.progress,
+        desktop_entry: notification.desktop_entry.clone(),
+    }
+}
+
+fn icon(icon: &IconRef) -> poshanka_gui_ui::IconRef {
+    poshanka_gui_ui::IconRef {
+        name: icon.name.clone(),
+        path: icon.path.clone(),
+        raw: icon
+            .raw
+            .as_ref()
+            .map(|raw: &RawIconData| poshanka_gui_ui::RawIconData {
+                width: raw.width,
+                height: raw.height,
+                rowstride: raw.rowstride,
+                has_alpha: raw.has_alpha,
+                bits_per_sample: raw.bits_per_sample,
+                channels: raw.channels,
+                data_base64: raw.data_base64.clone(),
+            }),
+    }
 }
 
 impl Dispatch<wl_registry::WlRegistry, ()> for AppState {

@@ -16,12 +16,13 @@ path = "src/main.rs"
 
 [features]
 default = ["icons"]
-icons = ["libposhanka/icons"]
+icons = ["libposhanka/icons", "poshanka-gui-ui/icons"]
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 libc = "0.2"
 libposhanka = { path = "../libposhanka" }
+poshanka-gui-ui = { path = "../poshanka-gui-ui" }
 serde = { version = "1", features = ["derive"] }
 serde_ignored = "0.1"
 thiserror = "2"

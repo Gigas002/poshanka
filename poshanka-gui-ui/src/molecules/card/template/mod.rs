@@ -1,4 +1,6 @@
-use crate::model::NotificationView;
+//! The templates filled in from a card's content.
+
+use super::Card;
 
 /// Escape plain text for safe insertion into Pango markup templates.
 pub fn pango_escape(s: &str) -> String {
@@ -31,7 +33,7 @@ fn body_markup_or_escaped(body: &str, body_markup: bool) -> String {
     // Validate in isolation (wrapped in a throwaway root element) — `body`
     // is substituted into a larger template that may add its own tags
     // around it, so this only checks that `body` itself is well-formed.
-    match super::markup::validate(&format!("<span>{body}</span>")) {
+    match crate::atoms::text::markup::validate(&format!("<span>{body}</span>")) {
         Ok(_) => body.to_string(),
         Err(_) => pango_escape(body),
     }
@@ -40,7 +42,7 @@ fn body_markup_or_escaped(body: &str, body_markup: bool) -> String {
 /// Fill `{summary}`, `{body}`, `{app_id}` and `{id}` in `template` in one
 /// pass, so placeholders inside the inserted text stay literal. Other
 /// `{…}` text is kept as it is.
-pub fn apply_template(template: &str, notification: &NotificationView) -> String {
+pub fn apply_template(template: &str, notification: &Card) -> String {
     let mut out = String::with_capacity(template.len() + notification.body.len());
     let mut rest = template;
     while let Some(open) = rest.find('{') {
@@ -68,3 +70,6 @@ pub fn apply_template(template: &str, notification: &NotificationView) -> String
     out.push_str(rest);
     out
 }
+
+#[cfg(test)]
+mod tests;

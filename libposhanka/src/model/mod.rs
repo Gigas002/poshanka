@@ -25,67 +25,6 @@ pub struct SubscriberSpec {
     pub socket: Option<String>,
 }
 
-/// Resolved visual style for a notification card.
-///
-/// Colors are stored as validated BGRA bytes. Per-notification theme overrides
-/// are applied at notification time via `apply_layers`.
-#[derive(Debug, Clone)]
-pub struct CardStyle {
-    // colors
-    /// The card's fill.
-    pub background_bgra: [u8; 4],
-    /// The text.
-    pub foreground_bgra: [u8; 4],
-    /// The border.
-    pub border_bgra: [u8; 4],
-    /// The progress bar.
-    pub progress_bgra: [u8; 4],
-    // font
-    /// The font family.
-    pub font_name: String,
-    /// The font size, in points.
-    pub font_size: f64,
-    // layout
-    /// The card's width, in pixels.
-    pub width: u32,
-    /// Its largest height; shorter content makes it shorter.
-    pub height: u32,
-    /// Space inside the border.
-    pub padding: u32,
-    /// Transparent space around the card, outside its click area.
-    pub margin: u32,
-    // border
-    /// The border's width; `0` for none.
-    pub border_size: u32,
-    /// The corners' radius.
-    pub border_radius: u32,
-    // text
-    /// How lines sit.
-    pub text_alignment: TextAlign,
-    /// Markup for the summary; `{summary}`, `{body}`, `{app_id}`, `{id}` are filled in.
-    pub summary_template: String,
-    /// Markup for the body, filled in the same way.
-    pub body_template: String,
-    /// Markup for an app line, if any.
-    pub app_template: Option<String>,
-    /// Markup for an id line, if any.
-    pub id_template: Option<String>,
-    // icons
-    /// The icon's side, in pixels; `0` for none.
-    pub icon_size: i32,
-    /// Where the icon sits.
-    pub icon_position: IconPos,
-    /// The XDG icon theme names are looked up in.
-    pub icon_theme: String,
-    /// The icon for notifications without one; empty for none.
-    pub icon_default_name: String,
-    /// How the progress bar is drawn.
-    pub progress_mode: ProgressMode,
-    /// Bar thickness in pixels; `0` disables the bar even when a notification
-    /// carries a `progress` value.
-    pub progress_height: u32,
-}
-
 /// One notification from a provider feed `list` / subscribe `update` payload.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotificationView {
@@ -165,37 +104,4 @@ pub enum Urgency {
     Normal,
     /// Critical.
     Critical,
-}
-
-/// How a card's lines sit.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TextAlign {
-    /// Flush left.
-    Left,
-    /// Centered.
-    Center,
-    /// Flush right.
-    Right,
-}
-
-/// Where a card's icon sits, beside or above or below the text.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum IconPos {
-    /// Left of the text.
-    Left,
-    /// Right of the text.
-    Right,
-    /// Above it.
-    Top,
-    /// Below it.
-    Bottom,
-}
-
-/// How the progress bar meets the card.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ProgressMode {
-    /// Blended over the card.
-    Over,
-    /// Replacing the card's pixels.
-    Source,
 }

@@ -1,3 +1,5 @@
+//! Shapes cards are drawn with.
+
 use vello_cpu::kurbo::{BezPath, Rect, RoundedRect, Shape};
 
 /// Rounded rectangle path; the radius is clamped to half the shorter side.
@@ -9,3 +11,6 @@ pub fn rounded_rect(x: f64, y: f64, w: f64, h: f64, radius: f64) -> BezPath {
     }
     RoundedRect::from_rect(rect, r).to_path(0.1)
 }
+
+#[cfg(test)]
+mod tests;

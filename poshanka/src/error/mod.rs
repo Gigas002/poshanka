@@ -25,7 +25,7 @@ pub enum Error {
 
     /// A color isn't `#RRGGBB[AA]`.
     #[error("invalid color: {0}")]
-    InvalidHexRgba(#[from] libposhanka::ParseHexRgbaError),
+    InvalidHexRgba(#[from] poshanka_gui_ui::ParseHexRgbaError),
 }
 
 #[cfg(test)]

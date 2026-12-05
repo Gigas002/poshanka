@@ -1,3 +1,5 @@
+//! Text: the fonts, and markup laid out with parley, wrapped and cut with an ellipsis.
+
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::ops::Range;
@@ -7,11 +9,14 @@ use parley::{
     Layout, LayoutContext, OverflowWrap, StyleProperty, VerticalAlign, WhiteSpaceCollapse,
 };
 
-use crate::error::PoshankaError;
-use crate::model::TextAlign;
+use crate::error::RenderError;
+use crate::tokens::TextAlign;
 
-use super::markup::{self, Attr, FontDesc, FontSlant, RichText, Shift, TextBrush};
+pub(crate) mod markup;
 
+use markup::{Attr, FontDesc, FontSlant, RichText, Shift, TextBrush};
+
+/// Text laid out by parley, each run carrying its color.
 pub type TextLayout = Layout<TextBrush>;
 
 const ELLIPSIS: &str = "…";
@@ -39,7 +44,7 @@ impl FontContext {
     /// `font_name` is a Pango-style font description (`"Noto Sans"`,
     /// `"Monospace Bold"`, `"Iosevka, Symbols Nerd Font"`); `font_size` is in
     /// points and overrides any size in the description.
-    pub fn new(font_name: &str, font_size: f64) -> Result<Self, PoshankaError> {
+    pub fn new(font_name: &str, font_size: f64) -> Result<Self, RenderError> {
         let desc = FontDesc::parse(font_name);
         Ok(Self {
             families: family_list(desc.family.as_deref().unwrap_or("sans-serif")),
@@ -255,3 +260,6 @@ fn text_alignment(align: &TextAlign) -> Alignment {
         TextAlign::Right => Alignment::Right,
     }
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use libposhanka::{ProgressMode, TextAlign};
+use poshanka_gui_ui::{ProgressMode, TextAlign};
 
 use super::{
     LoadedOverride, Settings, apply_layers, card_style_from_theme, load_overrides, resolve_layers,

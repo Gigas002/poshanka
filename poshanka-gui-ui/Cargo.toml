@@ -1,0 +1,25 @@
+[package]
+name = "poshanka-gui-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "poshanka's look: notification cards and stacks of them painted into BGRA frames."
+
+[lints]
+workspace = true
+
+[features]
+default = []
+icons = ["dep:resvg", "dep:base64-ng", "vello_cpu/png"]
+
+[dependencies]
+base64-ng = { version = "2", optional = true }
+parley = "0.14"
+resvg = { version = "0.50", optional = true }
+thiserror = "2"
+tracing = "0.1"
+vello_cpu = { version = "0.4", default-features = false, features = ["std", "text", "u8_pipeline"] }
+
+[dev-dependencies]
+tempfile = "3"

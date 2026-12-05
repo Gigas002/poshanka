@@ -1,16 +1,18 @@
+//! A laid-out card painted into BGRA pixels.
+
 use parley::PositionedLayoutItem;
 use vello_cpu::color::AlphaColor;
 use vello_cpu::kurbo::{Affine, Rect, Stroke};
 use vello_cpu::peniko::{BlendMode, Compose, Mix};
 use vello_cpu::{Glyph, Pixmap, RenderContext, Resources};
 
-use crate::error::PoshankaError;
-use crate::model::{CardStyle, NotificationView, ProgressMode};
-
-use super::font::{FontContext, TextLayout};
-use super::markup::TextBrush;
 use super::measure::{ComputedCard, measure_card};
-use super::shape::rounded_rect;
+use super::{Card, CardStyle};
+use crate::atoms::shape::rounded_rect;
+use crate::atoms::text::markup::TextBrush;
+use crate::atoms::text::{FontContext, TextLayout};
+use crate::error::RenderError;
+use crate::tokens::ProgressMode;
 
 /// ARGB8888 SHM buffer in **BGRA** byte order.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,25 +30,25 @@ pub struct Frame {
 /// Lays out and paints `notification` in `style`.
 pub fn paint_card(
     style: &CardStyle,
-    notification: &NotificationView,
+    notification: &Card,
     font: &FontContext,
-) -> Result<Frame, PoshankaError> {
+) -> Result<Frame, RenderError> {
     let computed = measure_card(style, notification, font)?;
     paint_computed(style, &computed, font)
 }
 
-/// Paints a card laid out by [`measure_card`](super::measure_card).
+/// Paints a card laid out by [`measure_card`].
 pub fn paint_computed(
     style: &CardStyle,
     computed: &ComputedCard,
     font: &FontContext,
-) -> Result<Frame, PoshankaError> {
+) -> Result<Frame, RenderError> {
     let width = computed.width;
     let height = computed.height.max(1);
     let (w16, h16) = match (u16::try_from(width), u16::try_from(height)) {
         (Ok(w), Ok(h)) => (w, h),
         _ => {
-            return Err(PoshankaError::Render(format!(
+            return Err(RenderError(format!(
                 "card size {width}x{height} exceeds renderer limits"
             )));
         }
@@ -212,7 +214,7 @@ fn paint_icon(
     ctx: &mut RenderContext,
     style: &CardStyle,
     icon: &super::measure::IconRect,
-    icon_ref: Option<&crate::model::IconRef>,
+    icon_ref: Option<&crate::atoms::icon::IconRef>,
     fallback_icon_name: Option<&str>,
 ) {
     let target_size = icon.size.round().max(1.0) as u32;
@@ -221,14 +223,14 @@ fn paint_icon(
     // needs no filesystem lookup and is the only option those senders give us.
     if let Some(pixmap) = icon_ref
         .and_then(|r| r.raw.as_ref())
-        .and_then(|raw| crate::icon::load_icon_pixmap_from_raw(raw, target_size).ok())
+        .and_then(|raw| crate::atoms::icon::load_icon_pixmap_from_raw(raw, target_size).ok())
     {
         return paint_icon_pixmap(ctx, icon, pixmap);
     }
 
     if let Some(icon_ref) = icon_ref
-        && let Some(path) = crate::icon::resolve_icon_path(icon_ref, &style.icon_theme)
-        && let Ok(pixmap) = crate::icon::load_icon_pixmap(&path, target_size)
+        && let Some(path) = crate::atoms::icon::resolve_icon_path(icon_ref, &style.icon_theme)
+        && let Ok(pixmap) = crate::atoms::icon::load_icon_pixmap(&path, target_size)
     {
         return paint_icon_pixmap(ctx, icon, pixmap);
     }
@@ -251,13 +253,13 @@ fn paint_icon(
 
 #[cfg(feature = "icons")]
 fn named_theme_icon(name: &str, icon_theme: &str, target_size: u32) -> Option<Pixmap> {
-    let icon_ref = crate::model::IconRef {
+    let icon_ref = crate::atoms::icon::IconRef {
         name: Some(name.to_string()),
         path: None,
         raw: None,
     };
-    let path = crate::icon::resolve_icon_path(&icon_ref, icon_theme)?;
-    crate::icon::load_icon_pixmap(&path, target_size).ok()
+    let path = crate::atoms::icon::resolve_icon_path(&icon_ref, icon_theme)?;
+    crate::atoms::icon::load_icon_pixmap(&path, target_size).ok()
 }
 
 #[cfg(feature = "icons")]
@@ -324,3 +326,6 @@ fn brush_color(brush: TextBrush, foreground_rgba: [u8; 4]) -> AlphaColor<vello_c
     let [r, g, b, a] = brush.resolve(foreground_rgba);
     AlphaColor::from_rgba8(r, g, b, a)
 }
+
+#[cfg(test)]
+mod tests;

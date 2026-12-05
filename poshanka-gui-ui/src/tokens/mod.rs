@@ -1,4 +1,6 @@
-//! Hex colors: `#RRGGBBAA` (alpha last), or `#RRGGBB` for opaque.
+//! The design's values: colors, as hex strings (`#RRGGBBAA`, alpha last, or `#RRGGBB` for
+//! opaque) turned into the BGRA bytes frames use, and the style's choices: how text is
+//! aligned, where the icon sits, how the progress bar is drawn.
 
 use thiserror::Error;
 
@@ -47,6 +49,39 @@ pub fn rgba_to_bgra(rgba: [u8; 4]) -> [u8; 4] {
 /// (`[b, g, r, a]`).
 pub fn parse_hex_rgba_to_bgra(s: &str) -> Result<[u8; 4], ParseHexRgbaError> {
     Ok(rgba_to_bgra(parse_hex_rgba(s)?))
+}
+
+/// How a card's lines sit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TextAlign {
+    /// Flush left.
+    Left,
+    /// Centered.
+    Center,
+    /// Flush right.
+    Right,
+}
+
+/// Where a card's icon sits, beside or above or below the text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IconPos {
+    /// Left of the text.
+    Left,
+    /// Right of the text.
+    Right,
+    /// Above it.
+    Top,
+    /// Below it.
+    Bottom,
+}
+
+/// How the progress bar meets the card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProgressMode {
+    /// Blended over the card.
+    Over,
+    /// Replacing the card's pixels.
+    Source,
 }
 
 #[cfg(test)]

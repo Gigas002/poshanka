@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use libposhanka::{CardStyle, NotificationView, StyleSource, Urgency};
+use libposhanka::{NotificationView, StyleSource, Urgency};
+use poshanka_gui_ui::CardStyle;
 
 use crate::config::{Config, UrgencyLevel};
 use crate::settings::{

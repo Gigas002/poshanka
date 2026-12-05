@@ -6,7 +6,7 @@ stack until `SIGTERM` or `SIGINT`.
 May depend on: `libposhanka`, `poshanka-gui-ui`, `poshanka-wayland`; restricted libraries:
 `clap`, `toml`, `tracing-subscriber` ([docs/CRATES.md](../docs/CRATES.md)).
 
-Features: `icons` (default; libposhanka's).
+Features: `icons` (default: PNG and SVG icons and raw icon pixels, `poshanka-gui-ui`'s).
 
 | Module | What |
 | ------ | ---- |

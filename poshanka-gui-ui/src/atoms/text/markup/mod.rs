@@ -1,6 +1,6 @@
 //! Parser for the subset of [Pango markup] used by notification templates and
 //! `body_markup` bodies, producing plain text plus styled byte ranges that
-//! [`super::font::FontContext`] feeds into a parley layout.
+//! [`super::FontContext`] feeds into a parley layout.
 //!
 //! Supported tags: `b`, `i`, `u`, `s`, `tt`, `big`, `small`, `sub`, `sup`,
 //! `span` and the optional `markup` root. Supported `span` attributes:
@@ -598,3 +598,6 @@ fn parse_color(s: &str) -> Option<[u8; 4]> {
     };
     Some([rgb[0], rgb[1], rgb[2], 255])
 }
+
+#[cfg(test)]
+mod tests;

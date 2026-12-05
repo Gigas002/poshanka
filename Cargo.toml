@@ -1,5 +1,5 @@
 [workspace]
-members = ["libposhanka", "poshanka"]
+members = ["libposhanka", "poshanka", "poshanka-gui-ui"]
 resolver = "3"
 
 [workspace.package]

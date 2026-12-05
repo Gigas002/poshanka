@@ -1,7 +1,7 @@
 //! Icon resolution and rasterization: `icon.name` / `icon.path` / raw pixel
 //! data → `vello_cpu` [`Pixmap`].
 //!
-//! Resolution order (see [`crate::render::paint_card`]):
+//! Resolution order (see [`crate::paint_card`]):
 //! 1. `icon.raw` — decoded directly from the embedded pixel buffer (FDN
 //!    `image-data` hint; e.g. chat app avatars with no theme name or file).
 //! 2. `icon.path` — used directly if it points at an existing file (PNG or SVG,
@@ -35,8 +35,8 @@ use vello_cpu::kurbo::{Affine, Rect};
 use vello_cpu::peniko::{ImageQuality, ImageSampler};
 use vello_cpu::{Image, ImageSource, PixelMetadata, Pixmap, RenderContext, Resources};
 
-use crate::error::PoshankaError;
-use crate::model::{IconRef, RawIconData};
+use super::{IconRef, RawIconData};
+use crate::error::RenderError;
 
 /// Icon-theme subdirectory "contexts" searched, in priority order, per size.
 const CONTEXTS: [&str; 6] = [
@@ -188,7 +188,7 @@ fn find_in_theme_root(root: &Path, name: &str) -> Option<PathBuf> {
 
 /// Load an icon file (PNG or SVG) and rasterize it into a square
 /// `size` × `size` pixmap, preserving aspect ratio and centering the result.
-pub fn load_icon_pixmap(path: &Path, size: u32) -> Result<Pixmap, PoshankaError> {
+pub fn load_icon_pixmap(path: &Path, size: u32) -> Result<Pixmap, RenderError> {
     let is_svg = path
         .extension()
         .and_then(|e| e.to_str())
@@ -204,19 +204,19 @@ pub fn load_icon_pixmap(path: &Path, size: u32) -> Result<Pixmap, PoshankaError>
 /// Decode raw FDN `image-data` pixel bytes (straight alpha, RGB(A), rowstride
 /// possibly padded beyond `width * channels`) into a square `size` × `size`
 /// pixmap, preserving aspect ratio and centering the result.
-pub fn load_icon_pixmap_from_raw(raw: &RawIconData, size: u32) -> Result<Pixmap, PoshankaError> {
+pub fn load_icon_pixmap_from_raw(raw: &RawIconData, size: u32) -> Result<Pixmap, RenderError> {
     if raw.width <= 0 || raw.height <= 0 {
-        return Err(PoshankaError::Render("invalid raw icon dimensions".into()));
+        return Err(RenderError("invalid raw icon dimensions".into()));
     }
     let data = base64_ng::decode(&raw.data_base64)
-        .map_err(|e| PoshankaError::Render(format!("raw icon base64: {e}")))?;
+        .map_err(|e| RenderError(format!("raw icon base64: {e}")))?;
 
     fit_to_square(raw_pixels_to_pixmap(raw, &data)?, size)
 }
 
 /// Convert straight-alpha, row-padded RGB(A) pixel bytes (FDN `image-data`
 /// shape) into a premultiplied RGBA pixmap.
-fn raw_pixels_to_pixmap(raw: &RawIconData, data: &[u8]) -> Result<Pixmap, PoshankaError> {
+fn raw_pixels_to_pixmap(raw: &RawIconData, data: &[u8]) -> Result<Pixmap, RenderError> {
     let (width, height) = (pixmap_dim(raw.width)?, pixmap_dim(raw.height)?);
     let (channels, rowstride) = raw_layout(raw, data.len())?;
     let has_alpha = raw.has_alpha;
@@ -253,8 +253,8 @@ fn raw_pixels_to_pixmap(raw: &RawIconData, data: &[u8]) -> Result<Pixmap, Poshan
 /// Check that `raw` describes 8-bit RGB (3 channels) or RGBA (4, with
 /// `has_alpha`) rows that `data_len` bytes hold in full, as the FDN
 /// `image-data` hint requires; return `(channels, rowstride)`.
-fn raw_layout(raw: &RawIconData, data_len: usize) -> Result<(usize, usize), PoshankaError> {
-    let invalid = |why: &str| Err(PoshankaError::Render(format!("raw icon: {why}")));
+fn raw_layout(raw: &RawIconData, data_len: usize) -> Result<(usize, usize), RenderError> {
+    let invalid = |why: &str| Err(RenderError(format!("raw icon: {why}")));
     if raw.bits_per_sample != 8 {
         return invalid("only 8 bits per sample are supported");
     }
@@ -280,21 +280,21 @@ fn raw_layout(raw: &RawIconData, data_len: usize) -> Result<(usize, usize), Posh
     Ok((channels, rowstride))
 }
 
-fn load_raster_pixmap(path: &Path, size: u32) -> Result<Pixmap, PoshankaError> {
+fn load_raster_pixmap(path: &Path, size: u32) -> Result<Pixmap, RenderError> {
     let file = std::fs::File::open(path)
-        .map_err(|e| PoshankaError::Render(format!("open icon {}: {e}", path.display())))?;
+        .map_err(|e| RenderError(format!("open icon {}: {e}", path.display())))?;
     let source = Pixmap::from_png(std::io::BufReader::new(file))
-        .map_err(|e| PoshankaError::Render(format!("decode icon {}: {e}", path.display())))?;
+        .map_err(|e| RenderError(format!("decode icon {}: {e}", path.display())))?;
     fit_to_square(source, size)
 }
 
-fn load_svg_pixmap(path: &Path, size: u32) -> Result<Pixmap, PoshankaError> {
+fn load_svg_pixmap(path: &Path, size: u32) -> Result<Pixmap, RenderError> {
     let data = std::fs::read(path)
-        .map_err(|e| PoshankaError::Render(format!("read icon {}: {e}", path.display())))?;
+        .map_err(|e| RenderError(format!("read icon {}: {e}", path.display())))?;
 
     let opts = resvg::usvg::Options::default();
     let tree = resvg::usvg::Tree::from_data(&data, &opts)
-        .map_err(|e| PoshankaError::Render(format!("parse svg {}: {e}", path.display())))?;
+        .map_err(|e| RenderError(format!("parse svg {}: {e}", path.display())))?;
 
     let tree_size = tree.size();
     let (tw, th) = (tree_size.width().max(1.0), tree_size.height().max(1.0));
@@ -305,7 +305,7 @@ fn load_svg_pixmap(path: &Path, size: u32) -> Result<Pixmap, PoshankaError> {
     let transform = resvg::tiny_skia::Transform::from_scale(scale, scale).post_translate(dx, dy);
 
     let mut pixmap = resvg::tiny_skia::Pixmap::new(u32::from(target), u32::from(target))
-        .ok_or_else(|| PoshankaError::Render("icon pixmap allocation failed".into()))?;
+        .ok_or_else(|| RenderError("icon pixmap allocation failed".into()))?;
     resvg::render(&tree, transform, &mut pixmap.as_mut());
 
     // tiny-skia already stores premultiplied RGBA, the same layout vello_cpu uses.
@@ -319,7 +319,7 @@ fn load_svg_pixmap(path: &Path, size: u32) -> Result<Pixmap, PoshankaError> {
 
 /// Scale `source` into a new `size` × `size` pixmap, preserving aspect ratio
 /// and centering. Returns `source` unchanged if it already has that size.
-fn fit_to_square(source: Pixmap, size: u32) -> Result<Pixmap, PoshankaError> {
+fn fit_to_square(source: Pixmap, size: u32) -> Result<Pixmap, RenderError> {
     let target = pixmap_dim(size.max(1))?;
     let (src_w, src_h) = (source.width(), source.height());
     if src_w == target && src_h == target {
@@ -350,10 +350,10 @@ fn fit_to_square(source: Pixmap, size: u32) -> Result<Pixmap, PoshankaError> {
     Ok(out)
 }
 
-fn pixmap_dim(value: impl TryInto<u16>) -> Result<u16, PoshankaError> {
+fn pixmap_dim(value: impl TryInto<u16>) -> Result<u16, RenderError> {
     value
         .try_into()
-        .map_err(|_| PoshankaError::Render("icon dimensions exceed renderer limits".into()))
+        .map_err(|_| RenderError("icon dimensions exceed renderer limits".into()))
 }
 
 #[cfg(test)]

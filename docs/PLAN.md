@@ -65,7 +65,7 @@ messages; their targets name the new crates (`poshanka_wayland`, `poshanka_gui_u
 
 - [x] 1.1 Dependencies updated (parley 0.14), dependabot grouped (31229a7, 46c516c).
 - [x] 1.2 Workspace lints; public items documented; module folders; crate READMEs.
-- [ ] 1.3 `poshanka-gui-ui`: the renderer, icons, colors and the stack's composition, on
+- [x] 1.3 `poshanka-gui-ui`: the renderer, icons, colors and the stack's composition, on
       plain values. Done when the 43 cards are identical.
 - [ ] 1.4 `poshanka-wayland`: the overlay and its events. Done when the live screens and
       calls are identical.
@@ -82,3 +82,9 @@ messages; their targets name the new crates (`poshanka_wayland`, `poshanka_gui_u
   libposhanka's public items documented (144); `feed`'s modules, both `error`s and
   poshanka's `app/style` (with the style tests from `app/tests.rs`) in folders, with tests
   for the provider spec and the errors; READMEs for both crates.
+- 1.3: `poshanka-gui-ui` holds the renderer, icons, colors and the stack's composition,
+  drawing from its own `CardStyle` and `Card`; libposhanka's overlay turns a notification
+  into a card and paints with it until 1.4. The 43 cards are identical (layouts and
+  pixels), so are the live screens and calls in headless sway. The render tests sit with
+  their modules (markup, text, template, measure, paint, stack); new ones for shapes, the
+  error and a template with links.

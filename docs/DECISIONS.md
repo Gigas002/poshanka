@@ -82,3 +82,16 @@ one place for the lints every crate follows; `forbid` cannot be lifted where the
 needs it, and those calls have no safe form in std. **Alternatives**: the `signal-hook`
 crate (a dependency for two calls); sending the signal to the process instead of `raise`
 in the test (another thread may take it after the test reads: it failed).
+
+### poshanka-gui-ui draws from plain values
+
+**Decision**: the design system draws a card from a `CardStyle` and a `Card` (id, app,
+summary, body, markup or not, icon, progress, desktop entry), its own types, not
+libposhanka's `NotificationView`; it also owns the icons (found in the XDG themes and
+decoded: `resvg` is its library) and the stack's composition. `TextAlign`, `IconPos` and
+`ProgressMode` are its tokens; `IconRef` and `RawIconData` exist in both crates, and the
+frontend copies one into the other. Until the overlay leaves libposhanka (step 1.4),
+libposhanka depends on it to paint. **Why**: CRATES.md gives the design system no
+workspace dependency, so it cannot name a notification; the frontend's view model turns a
+notification into a card. **Alternatives**: the design system depends on libposhanka (the
+look would follow the domain's types; the rules forbid it).

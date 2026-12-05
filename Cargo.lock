@@ -679,16 +679,13 @@ dependencies = [
 name = "libposhanka"
 version = "0.2.0"
 dependencies = [
- "base64-ng",
- "parley",
- "resvg",
+ "poshanka-gui-ui",
  "rustix",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror",
  "tracing",
- "vello_cpu",
  "wayland-client",
  "wayland-protocols-wlr",
 ]
@@ -949,6 +946,7 @@ dependencies = [
  "clap",
  "libc",
  "libposhanka",
+ "poshanka-gui-ui",
  "rustix",
  "serde",
  "serde_ignored",
@@ -959,6 +957,19 @@ dependencies = [
  "tracing-subscriber",
  "wayland-client",
  "wayland-protocols-wlr",
+]
+
+[[package]]
+name = "poshanka-gui-ui"
+version = "0.2.0"
+dependencies = [
+ "base64-ng",
+ "parley",
+ "resvg",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "vello_cpu",
 ]
 
 [[package]]

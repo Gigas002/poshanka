@@ -1,6 +1,6 @@
 use tempfile::tempdir;
 
-use crate::model::{IconRef, RawIconData};
+use crate::{IconRef, RawIconData};
 
 use super::{load_icon_pixmap, load_icon_pixmap_from_raw, resolve_icon_path};
 

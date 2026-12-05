@@ -1,8 +1,11 @@
-use crate::error::PoshankaError;
-use crate::model::{CardStyle, IconPos, IconRef, NotificationView};
+//! Where each part of a card goes, and how big the card is.
 
-use super::font::FontContext;
 use super::template::apply_template;
+use super::{Card, CardStyle};
+use crate::atoms::icon::IconRef;
+use crate::atoms::text::FontContext;
+use crate::error::RenderError;
+use crate::tokens::IconPos;
 
 const TEXT_GAP: f64 = 4.0;
 const ICON_GAP: f64 = 4.0;
@@ -19,13 +22,18 @@ pub struct IconRect {
     pub size: f64,
 }
 
+/// Where a card's progress bar goes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProgressRect {
+    /// Left edge.
     pub x: f64,
+    /// Top edge.
     pub y: f64,
+    /// Its full width.
     pub width: f64,
+    /// Its thickness.
     pub height: f64,
-    /// `0.0..=1.0` — `NotificationView::progress` (`0..=100`) divided by 100.
+    /// `0.0..=1.0` — `Card::progress` (`0..=100`) divided by 100.
     pub fraction: f64,
 }
 
@@ -57,7 +65,7 @@ pub struct ComputedCard {
     pub icon: Option<IconRect>,
     /// Icon metadata from the notification, carried through so `paint_computed`
     /// can resolve and rasterize the real icon (PNG/SVG) without needing the
-    /// original `NotificationView`.
+    /// original `Card`.
     pub icon_ref: Option<IconRef>,
     /// The theme icon to use when the notification has none.
     pub fallback_icon_name: Option<String>,
@@ -68,9 +76,9 @@ pub struct ComputedCard {
 /// Lays out `notification` in `style`.
 pub fn measure_card(
     style: &CardStyle,
-    notification: &NotificationView,
+    notification: &Card,
     font: &FontContext,
-) -> Result<ComputedCard, PoshankaError> {
+) -> Result<ComputedCard, RenderError> {
     let width = style.width.max(1);
     let max_height = style.height.max(1) as f64;
     let border = f64::from(style.border_size);
@@ -303,3 +311,6 @@ fn text_region(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

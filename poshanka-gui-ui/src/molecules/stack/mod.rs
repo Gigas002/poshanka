@@ -1,14 +1,14 @@
-//! Compose per-card frames into a single stack buffer for one `wl_surface`
-//! per output, instead of one `wl_surface` per notification.
+//! A stack of cards composed into one image (one surface per output shows the whole
+//! stack), with where each card landed, for hit-testing.
 
-use crate::render::Frame;
-
-use super::stack::stack_offsets;
+use crate::molecules::card::Frame;
 
 /// One card's rendered frame plus its notification id, in the order they
 /// should be painted top-to-bottom within the composed stack buffer.
-pub(crate) struct StackedFrame {
+pub struct StackedFrame {
+    /// The notification's id.
     pub id: u32,
+    /// Its card.
     pub frame: Frame,
     /// The card's own `[layout].margin`: transparent space on every side,
     /// outside the card (and outside its click area).
@@ -18,11 +18,16 @@ pub(crate) struct StackedFrame {
 /// A card's extent within the composed stack buffer, in surface-local
 /// pixels — used for pointer/touch hit-testing against the single surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct CardRow {
+pub struct CardRow {
+    /// The notification's id.
     pub id: u32,
+    /// Left edge.
     pub x_start: u32,
+    /// Right edge, exclusive.
     pub x_end: u32,
+    /// Top edge.
     pub y_start: u32,
+    /// Bottom edge, exclusive.
     pub y_end: u32,
 }
 
@@ -40,7 +45,7 @@ pub(crate) struct CardRow {
 /// for right-anchored stacks) — matching mako's per-corner alignment.
 ///
 /// Returns the composed frame and each card's extent for hit-testing.
-pub(crate) fn compose_stack(
+pub fn compose_stack(
     frames: &[StackedFrame],
     gap: u32,
     right_align: bool,
@@ -119,3 +124,23 @@ pub(crate) fn compose_stack(
         rows,
     )
 }
+
+/// Cumulative margin-from-edge offset for each card, in stacking order.
+///
+/// `heights[i]` is the pixel height of the i-th card (in provider order, which
+/// is treated as the visual stacking order). The returned offset is the
+/// distance from the anchored edge to that card's near edge: the first card
+/// sits `base_margin` px from the corner, and each following card is pushed
+/// out by the sum of the previous cards' heights plus one `gap` each.
+pub fn stack_offsets(heights: &[u32], gap: u32, base_margin: u32) -> Vec<u32> {
+    let mut offsets = Vec::with_capacity(heights.len());
+    let mut acc = base_margin;
+    for &h in heights {
+        offsets.push(acc);
+        acc = acc.saturating_add(h).saturating_add(gap);
+    }
+    offsets
+}
+
+#[cfg(test)]
+mod tests;
