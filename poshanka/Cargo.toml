@@ -6,18 +6,24 @@ license.workspace = true
 repository.workspace = true
 description.workspace = true
 
+
+[lints]
+workspace = true
+
 [[bin]]
 name = "poshanka"
 path = "src/main.rs"
 
 [features]
 default = ["icons"]
-icons = ["libposhanka/icons"]
+icons = ["poshanka-gui-ui/icons"]
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
 libc = "0.2"
 libposhanka = { path = "../libposhanka" }
+poshanka-gui-ui = { path = "../poshanka-gui-ui" }
+poshanka-wayland = { path = "../poshanka-wayland" }
 serde = { version = "1", features = ["derive"] }
 serde_ignored = "0.1"
 thiserror = "2"

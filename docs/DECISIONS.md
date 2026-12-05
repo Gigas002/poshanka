@@ -1,0 +1,124 @@
+# Decisions
+
+Why poshanka is the way it is. One entry per decision: dependencies above all
+(ARCHITECTURE.md §10.2), but also layouts, formats and trade-offs a newcomer would
+question. Newest last. When a decision is reversed, add a new entry and point the old one
+to it; don't delete history.
+
+Format:
+
+```markdown
+## <YYYY-MM-DD> <short title>
+
+**Decision**: <what>. **Why**: <the reason, the constraint>. **Alternatives**: <what else
+was considered, and why not>. **Cost**: <weight, binary size, lock-in>, if any.
+```
+
+---
+
+## 2026-12-05 The target architecture, from the rust template
+
+### Layers and crate rules
+
+**Decision** (the user, through the QA selector): poshanka follows the rust template's
+layers (ARCHITECTURE.md §1.1): `libposhanka` holds the domain and the use cases together
+(one frontend shares them, so a separate use-case crate would add nothing yet); the look
+is the design system `poshanka-gui-ui`; the Wayland connection is the platform crate
+`poshanka-wayland`. The crate rules are [CRATES.md](CRATES.md), checked by the template's
+`scripts/check_crates.py`; the crates stay at the repository root and keep their names.
+**Why**: the frontends only read input and draw, so behaviour is the same everywhere and
+tested without a UI; the compiler enforces the boundaries. **Alternatives**: moving every
+crate into `crates/` (path churn for CI and packaging), a use-case crate in every
+repository (busywork for one frontend). **Cost**: the refactor in ARCHITECTURE.md §0.
+
+### UI: design system, screens as state + view model + view
+
+**Decision** (the user): the UI's look lives in its own design system crate (tokens, atoms,
+molecules; plain values, no domain), and each screen is state, a pure view model and a pure
+view; widgets are props and render (ARCHITECTURE.md §4.1). **Why**: what a screen says is
+tested without a terminal, its layout from a view model built by hand; the look is set in
+one place. **Alternatives**: a design-system module inside the frontend (nothing stops
+domain types leaking in), draw functions reading state directly (every test through the
+screen).
+
+### The Wayland connection in a platform crate
+
+**Decision** (the user): the Wayland connection, surfaces, buffers, outputs and input are
+`poshanka-wayland`, a library of their own: neither in the headless `libposhanka` nor in the binary
+(ARCHITECTURE.md §4.1). **Why**: the domain stays testable without a compositor, and the
+protocol plumbing, the look and the screens change and are tested apart. **Alternatives**:
+Wayland in the library (not headless), or in the binary (protocol, look and screens mixed).
+
+### Fakes at ports, no mock library
+
+**Decision**: what tests can't use for real (time, input, a terminal, a service) sits behind
+a port with a hand-written fake (ARCHITECTURE.md §7.7). **Why**: mocks pin how code works
+inside and break on every refactor; fakes are asserted on results.
+
+### Questions through the QA selector, up front
+
+**Decision** (the user): agents ask every open question before a job, in the question
+selector, each option with its pros and cons, the recommended one first (AGENTS.md rule
+9); a point enters the docs only once agreed there (rule 12). **Why**: the user decides
+what matters once, with the trade-offs in view, instead of finding a guess in the code.
+
+### Dependabot: one grouped pull request
+
+**Decision** (the user): dependabot groups every Cargo update, majors included, into one
+weekly pull request, and every GitHub Actions update into another. **Why**: one pull
+request a week to review, and the lockfile moves as a whole. **Alternatives**: majors in
+pull requests of their own (more pull requests). **Cost**: a major that breaks the build
+holds the whole group until it's fixed in that pull request.
+
+## 2026-12-06 The migration
+
+### Workspace lints; `unsafe` denied, not forbidden
+
+**Decision**: the workspace warns on `missing_docs` and denies `unsafe_code`; the three
+places that need it allow it with their safety argument: the feed script's
+`pre_exec` (the kernel ends the script with poshanka), the signal handler's `write(2)`, and
+installing it (`pipe2`, `sigaction`); its test raises the signal with `raise(3)`. **Why**:
+one place for the lints every crate follows; `forbid` cannot be lifted where the platform
+needs it, and those calls have no safe form in std. **Alternatives**: the `signal-hook`
+crate (a dependency for two calls); sending the signal to the process instead of `raise`
+in the test (another thread may take it after the test reads: it failed).
+
+### poshanka-gui-ui draws from plain values
+
+**Decision**: the design system draws a card from a `CardStyle` and a `Card` (id, app,
+summary, body, markup or not, icon, progress, desktop entry), its own types, not
+libposhanka's `NotificationView`; it also owns the icons (found in the XDG themes and
+decoded: `resvg` is its library) and the stack's composition. `TextAlign`, `IconPos` and
+`ProgressMode` are its tokens; `IconRef` and `RawIconData` exist in both crates, and the
+frontend copies one into the other. Until the overlay leaves libposhanka (step 1.4),
+libposhanka depends on it to paint. **Why**: CRATES.md gives the design system no
+workspace dependency, so it cannot name a notification; the frontend's view model turns a
+notification into a card. **Alternatives**: the design system depends on libposhanka (the
+look would follow the domain's types; the rules forbid it).
+
+### poshanka-wayland shows an image; the loop moves to poshanka
+
+**Decision**: the platform crate's `Overlay` shows one image (the composed stack) on every
+eligible output, keeps it, and puts it on outputs that appear or get their name later; it
+reports released pointer buttons and touches as events with their position. The loop
+that painted cards in libposhanka moved to poshanka (`app/stack`) in the same step, with
+`StyleSource` and the start-up, since libposhanka may depend on neither new crate; it
+asks the overlay to `wait` on its own descriptors (the stop pipe, the feed's wakeup).
+libposhanka keeps the model and the provider and loses `PoshankaError`. **Why**:
+CRATES.md: the platform crate knows nothing of notifications, and the domain nothing of
+Wayland. A new output used to have every card painted again; it now gets the kept image,
+the same pixels (checked with an output created in a headless sway). **Alternatives**:
+the overlay calls back into the frontend to paint (a callback per output for one image).
+
+### poshanka's loop takes four ports
+
+**Decision**: the loop runs on a `Display` (show, hide, and `wait` for what woke it: the
+stop signal, gestures, or the feed), a `Feed` (the signals since last time), a `Provider`
+(an action sent without waiting) and the `StyleSource`. The stack screen holds the
+notifications and the cards' extents and turns a gesture into a `ProviderAction`; the
+view model builds each card's style and content, and the view paints, reverses for
+bottom corners, and composes. The real `Display` waits on the overlay together with the
+stop pipe and the feed's wakeup socket. **Why**: the loop, the screen and the view are
+tested with fakes (ARCHITECTURE.md §7.7), without a compositor or a provider; the live
+tests still cover the real ports. **Alternatives**: the overlay's events and descriptors
+passed to the loop directly (the loop then needs Wayland to be tested).

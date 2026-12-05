@@ -3,6 +3,7 @@ use std::io::Read;
 /// The handler only writes to the pipe: raising SIGINT makes it readable
 /// and the process goes on.
 #[test]
+#[allow(unsafe_code)] // raise(3): the signal reaches this thread before it returns.
 fn a_signal_makes_the_descriptor_readable() {
     let stop = super::stop_signals().expect("handlers installed");
     let mut pipe = std::fs::File::from(stop);

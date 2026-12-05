@@ -8,7 +8,9 @@
 *.pdb
 
 # Editor / OS
-.claude/
+.claude/*
+!.claude/settings.json
+!.claude/skills/
 .zed/
 .idea/
 .vscode/

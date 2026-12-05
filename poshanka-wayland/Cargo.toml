@@ -1,0 +1,18 @@
+[package]
+name = "poshanka-wayland"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "poshanka's overlay on Wayland: layer-shell surfaces showing one image, and clicks and touches on it."
+
+[lints]
+workspace = true
+
+[dependencies]
+rustix = { version = "1", features = ["event"] }
+tempfile = "3"
+thiserror = "2"
+tracing = "0.1"
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
