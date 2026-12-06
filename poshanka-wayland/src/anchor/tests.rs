@@ -41,28 +41,15 @@ fn anchor_bits_match_corner() {
 
 // ── Corner::margins ─────────────────────────────────────────────────────────────
 
+/// `[placement].margin` is "outside the whole stack on that corner": both of the corner's
+/// edges. The top or bottom one used to get the stack offset, always 0, so only the side
+/// edge had the margin.
 #[test]
-fn top_left_margin_grows_top_keeps_left_fixed() {
-    let (top, right, bottom, left) = Corner::TopLeft.margins(16, 40);
-    assert_eq!((top, right, bottom, left), (40, 0, 0, 16));
-}
-
-#[test]
-fn top_right_margin_grows_top_keeps_right_fixed() {
-    let (top, right, bottom, left) = Corner::TopRight.margins(16, 40);
-    assert_eq!((top, right, bottom, left), (40, 16, 0, 0));
-}
-
-#[test]
-fn bottom_left_margin_grows_bottom_keeps_left_fixed() {
-    let (top, right, bottom, left) = Corner::BottomLeft.margins(16, 40);
-    assert_eq!((top, right, bottom, left), (0, 0, 40, 16));
-}
-
-#[test]
-fn bottom_right_margin_grows_bottom_keeps_right_fixed() {
-    let (top, right, bottom, left) = Corner::BottomRight.margins(16, 40);
-    assert_eq!((top, right, bottom, left), (0, 16, 40, 0));
+fn the_margin_is_on_both_edges_of_the_corner() {
+    assert_eq!(Corner::TopLeft.margins(16), (16, 0, 0, 16));
+    assert_eq!(Corner::TopRight.margins(16), (16, 16, 0, 0));
+    assert_eq!(Corner::BottomLeft.margins(16), (0, 0, 16, 16));
+    assert_eq!(Corner::BottomRight.margins(16), (0, 16, 16, 0));
 }
 
 // ── Corner::is_top / is_right ───────────────────────────────────────────────────

@@ -37,17 +37,15 @@ impl Corner {
         }
     }
 
-    /// `(top, right, bottom, left)` margins for a card whose distance from the
-    /// anchored edge (cumulative height of earlier cards, plus gaps) is
-    /// `stack_offset`.
-    pub fn margins(self, base_margin: u32, stack_offset: u32) -> (i32, i32, i32, i32) {
+    /// `(top, right, bottom, left)` margins for the stack: `base_margin` on both of the
+    /// corner's edges, 0 on the others.
+    pub fn margins(self, base_margin: u32) -> (i32, i32, i32, i32) {
         let base = base_margin as i32;
-        let offset = stack_offset as i32;
         match self {
-            Corner::TopLeft => (offset, 0, 0, base),
-            Corner::TopRight => (offset, base, 0, 0),
-            Corner::BottomLeft => (0, 0, offset, base),
-            Corner::BottomRight => (0, base, offset, 0),
+            Corner::TopLeft => (base, 0, 0, base),
+            Corner::TopRight => (base, base, 0, 0),
+            Corner::BottomLeft => (0, 0, base, base),
+            Corner::BottomRight => (0, base, base, 0),
         }
     }
 

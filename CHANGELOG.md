@@ -17,6 +17,8 @@
 
 ### Fixed
 
+- `[placement].margin` keeps the stack that far from both edges of its corner; it only
+  applied to the side edge (left or right), never the top or bottom.
 - A failed provider command's error says "exit status: 1", not "exit exit status: 1".
 - A card shown on an empty screen could vanish right away: when the compositor configured the new surface a second time (sway does, right after mapping it), poshanka answered with a blank buffer, so a lone notification was never visible until the next update. The last frame is now repainted instead.
 - Every repaint leaked a Wayland buffer and its shared-memory pool: poshanka dropped them without destroying them, so the compositor kept their memory for as long as poshanka ran (a card's worth for each update). Pools are now destroyed right after use and buffers once the compositor releases them; surfaces the compositor closes are destroyed too.

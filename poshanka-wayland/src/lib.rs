@@ -346,7 +346,7 @@ impl State {
             }
         }
 
-        let margin = self.corner.margins(self.base_margin, 0);
+        let margin = self.corner.margins(self.base_margin);
 
         // Bound checks in `globals_ready` guarantee these clones succeed.
         let compositor = self.compositor.clone().expect("compositor bound");
