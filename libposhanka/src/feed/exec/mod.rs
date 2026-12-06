@@ -180,7 +180,7 @@ fn map_command_err(err: super::command::CommandError) -> ParseFeedError {
         super::command::CommandError::Io(e) => ParseFeedError::Provider(format!("io: {e}")),
         super::command::CommandError::Spawn(e) => ParseFeedError::Provider(format!("spawn: {e}")),
         super::command::CommandError::Status { status, stderr } => {
-            ParseFeedError::Provider(format!("exit {status}: {stderr}"))
+            ParseFeedError::Provider(format!("{status}: {stderr}"))
         }
     }
 }

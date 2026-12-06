@@ -63,3 +63,14 @@ fn log_excerpts_cut_long_lines_on_a_char_boundary() {
     let excerpt = super::log_excerpt(&line);
     assert_eq!(excerpt, format!("{}… (5000201 bytes)", "a".repeat(199)));
 }
+
+/// A failed provider read "exit exit status: 1": `ExitStatus` already says "exit status".
+#[test]
+fn a_failed_provider_says_exit_status_once() {
+    use std::os::unix::process::ExitStatusExt;
+    let err = super::map_command_err(super::super::command::CommandError::Status {
+        status: std::process::ExitStatus::from_raw(1 << 8),
+        stderr: "boom".into(),
+    });
+    assert_eq!(err.to_string(), "provider error: exit status: 1: boom");
+}
