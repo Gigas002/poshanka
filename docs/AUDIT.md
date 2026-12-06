@@ -120,7 +120,8 @@ look with `grim`. `poshanka/tests/common/mod.rs` does exactly this.
 ## 9. Audit pass after the architecture refactor (2026-12-07)
 
 Covers what the refactor wrote or moved (poshanka-gui-ui, the Wayland crate's surfaces, the
-screens), the leftovers of §7, and `scripts/stress.sh 20`, which found the stack bug below.
+screens), what the refactor noted for it, and `scripts/stress.sh 20`, which found the stack
+bug below. §7's items were not revisited and stay open.
 Gates green at the three feature levels (180, 195 and 195 tests); stress: 20 × 6 binaries,
 0 failures after the fixes; coverage 83.85 % of lines.
 
