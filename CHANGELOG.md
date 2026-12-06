@@ -17,6 +17,8 @@
 
 ### Fixed
 
+- New notifications arriving while the stack first shows could leave the whole stack
+  invisible until the next change: a configure re-sending the old size dropped the new frame.
 - `[placement].margin` keeps the stack that far from both edges of its corner; it only
   applied to the side edge (left or right), never the top or bottom.
 - A failed provider command's error says "exit status: 1", not "exit exit status: 1".

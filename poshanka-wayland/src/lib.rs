@@ -467,20 +467,23 @@ impl State {
         let width = width.max(1);
         let height = height.max(1);
 
-        // A configure answers the latest `set_size` it saw, and the ones
-        // before it. While a newer size is still unanswered, keep the newest
-        // frame for that answer instead of painting it at the wrong size.
-        if let Some(pos) = stack.unanswered.iter().position(|&s| s == (width, height)) {
-            stack.unanswered.drain(..=pos);
-            if !stack.unanswered.is_empty() {
+        match classify(&mut stack.unanswered, (width, height)) {
+            Configure::Older => {
                 debug!(
                     output_key,
                     width, height, "configure for an older size; waiting"
                 );
                 return;
             }
+            Configure::Stale => {
+                debug!(
+                    output_key,
+                    width, height, "configure for no size asked for; waiting"
+                );
+                return;
+            }
+            Configure::Answer => {}
         }
-        stack.unanswered.clear();
         stack.configured = true;
 
         let result = match stack
@@ -516,6 +519,37 @@ impl State {
             stack.destroy();
         }
         self.pointer_pos = None;
+    }
+}
+
+/// What a configure of `size` is, given the sizes asked for with `set_size` and not
+/// answered yet, oldest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Configure {
+    /// The answer to the newest size asked for, or a configure with nothing asked: paint.
+    Answer,
+    /// The answer to an older size, while a newer one is still unanswered: keep the newest
+    /// frame for its answer instead of painting it at the wrong size.
+    Older,
+    /// A size not asked for while one is unanswered: the compositor re-sending the size the
+    /// surface has (sway does when it first maps). The answer is still coming.
+    Stale,
+}
+
+/// Classifies a configure of `size` and drops the sizes it answers from `unanswered`.
+/// A configure answers the latest `set_size` the compositor saw, and the ones before it.
+fn classify(unanswered: &mut Vec<(u32, u32)>, size: (u32, u32)) -> Configure {
+    match unanswered.iter().position(|&s| s == size) {
+        Some(pos) => {
+            unanswered.drain(..=pos);
+            if unanswered.is_empty() {
+                Configure::Answer
+            } else {
+                Configure::Older
+            }
+        }
+        None if unanswered.is_empty() => Configure::Answer,
+        None => Configure::Stale,
     }
 }
 
