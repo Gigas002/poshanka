@@ -116,3 +116,18 @@ with a private runtime directory (`XDG_RUNTIME_DIR=$(mktemp -d)
 WLR_BACKENDS=headless WLR_RENDERER=pixman sway`), point `WAYLAND_DISPLAY` at
 it, run `poshanka --config <copy>` with a feed script that reads a FIFO, and
 look with `grim`. `poshanka/tests/common/mod.rs` does exactly this.
+
+## 9. Audit pass after the architecture refactor (2026-12-07)
+
+Covers what the refactor wrote or moved (poshanka-gui-ui, the Wayland crate's surfaces, the
+screens), the leftovers of §7, and `scripts/stress.sh 20`, which found the stack bug below.
+Gates green at the three feature levels (180, 195 and 195 tests); stress: 20 × 6 binaries,
+0 failures after the fixes; coverage 83.85 % of lines.
+
+| Finding | Severity | Status |
+| ------- | -------- | ------ |
+| A configure re-sending the stack's old size, arriving after a new size was asked for, counted as the answer: the new frame was dropped for a transparent one, and the real answer found nothing to paint. The stack stayed invisible until the next size change. Seen as a live test failing 2 to 6 runs in 40 under load. | high | Fixed (105c2bd) |
+| `[placement].margin` applied to the side edge only, never the top or bottom one. | medium | Fixed (beabe5d) |
+| A failed provider said "exit exit status: 1". | low | Fixed (8e50308) |
+| CI's deny workflow checked licenses only; the gates check everything. | low | Fixed (1ac6910) |
+| The live tests started a sway each with no limit, so stress runs timed out on a saturated machine. At most one sway per two CPUs runs now. | low | Fixed (f8829ae) |
