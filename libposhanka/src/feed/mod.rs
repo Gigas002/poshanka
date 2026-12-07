@@ -16,22 +16,32 @@ pub use state::{FeedSignalKind, NotificationState};
 /// Parsed NDJSON line from a provider feed script stdout (list response or subscribe event).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FeedMessage {
+    /// A `list` reply: every notification.
     Items(Vec<NotificationView>),
+    /// A subscription event.
     Event(FeedEvent),
 }
 
 /// Event pushed on a provider subscribe stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FeedEvent {
-    Update { items: Vec<NotificationView> },
+    /// The visible notifications changed.
+    Update {
+        /// Every visible notification, in order.
+        items: Vec<NotificationView>,
+    },
+    /// The provider reloaded its config: styles may have changed.
     Reload,
+    /// The provider's history changed (nothing to show).
     HistoryChanged,
 }
 
 /// Signal from the long-running provider feed stream.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FeedSignal {
+    /// The notifications to show now.
     Items(Vec<NotificationView>),
+    /// Styles may have changed: read the theme again.
     Reload,
 }
 
@@ -66,18 +76,28 @@ pub fn parse_line(line: &str) -> Result<Option<FeedMessage>, ParseFeedError> {
     }
 }
 
+/// Why a feed line was not understood.
 #[derive(Debug, thiserror::Error)]
 pub enum ParseFeedError {
+    /// Not JSON, or not the shape expected.
     #[error("invalid JSON: {0}")]
     Json(#[from] serde_json::Error),
+    /// A field the message needs is missing.
     #[error("missing field `{field}`")]
-    MissingField { field: &'static str },
+    MissingField {
+        /// Its name.
+        field: &'static str,
+    },
+    /// A `type` other than `items` or `event`.
     #[error("unknown message type `{0}`")]
     UnknownType(String),
+    /// An event `kind` poshanka doesn't know.
     #[error("unknown event kind `{0}`")]
     UnknownEventKind(String),
+    /// An urgency other than `low`, `normal`, `critical`.
     #[error("unknown urgency `{0}`")]
     UnknownUrgency(String),
+    /// The provider answered with an error.
     #[error("provider error: {0}")]
     Provider(String),
 }
@@ -231,6 +251,7 @@ fn parse_urgency(raw: &str) -> Result<Urgency, ParseFeedError> {
     }
 }
 
+/// Reads everything waiting on the feed's wakeup socket, so polling it blocks again.
 pub fn drain_wakeup(stream: &mut std::os::unix::net::UnixStream) {
     use std::io::Read;
     let mut buf = [0u8; 64];

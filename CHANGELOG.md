@@ -4,15 +4,24 @@
 
 ### Changed
 
+- The template's scripts (`scripts/gates.sh` with the `crates` gate, `stress.sh`, `coverage.sh`, `measure.py`); CI checks the crate rules; release builds are stripped.
+- poshanka's loop is split into a screen (state, view model, view), a card widget and four ports (display, feed, provider, styles), tested with fakes; nothing it shows or sends changes.
+- The Wayland overlay moved from `libposhanka` into a new crate, `poshanka-wayland`, which shows one image and reports clicks and touches; the loop and the start-up moved into the `poshanka` binary. `libposhanka` no longer has `run_subscriber`, `run_overlay`, `SubscriberRun`, `StyleSource`, `FeedHandle`, `PoshankaError` or the `icons` feature (it is `poshanka-gui-ui`'s). Debug logs name the new crates (`poshanka_wayland`, `poshanka`).
+- The renderer, the icons, the colors and the stack's composition moved from `libposhanka` into a new crate, `poshanka-gui-ui`, which draws from plain values (`CardStyle`, `Card`); cards look the same. Its debug logs name it (`poshanka_gui_ui`).
 - Rendering migrated from Cairo/Pango to pure-Rust [vello_cpu](https://github.com/linebender/vello) (rasterization) and [parley](https://github.com/linebender/parley) (text layout); the only remaining system dependency is fontconfig for font discovery.
 - Pango markup is now parsed in-crate. Supported: `b`, `i`, `u`, `s`, `tt`, `big`, `small`, `sub`, `sup`, `span` (font/family/size/style/weight/foreground/alpha/underline/strikethrough attributes). Other `span` attributes (e.g. `background`) are ignored.
 - `libposhanka`: `load_icon_surface`/`load_icon_surface_from_raw` are now `load_icon_pixmap`/`load_icon_pixmap_from_raw` and return `vello_cpu::Pixmap`.
 - `libposhanka`: `SubscriberRun` has a new `stop` field and `run_overlay` a new `stop` parameter: a descriptor that ends the loop when it becomes readable.
-- Updated parley to 0.13, vello_cpu to 0.4 and resvg to 0.50; cards render the same.
+- Updated parley to 0.14 (its new shaper sets a narrower space between Hebrew words; the letters and the card's layout are unchanged), vello_cpu to 0.4 and resvg to 0.50.
 - `[layout].margin` in the theme now does something (it was read and ignored): transparent space around each card, outside its click area. It adds to `[stack].gap` between cards and to `[placement].margin` at the screen edges, and since it is part of the card's style, app and urgency overrides can set it per card. Existing themes that set it (the example's `10`) now space their cards further apart; set it to `0` for the old layout.
 
 ### Fixed
 
+- New notifications arriving while the stack first shows could leave the whole stack
+  invisible until the next change: a configure re-sending the old size dropped the new frame.
+- `[placement].margin` keeps the stack that far from both edges of its corner; it only
+  applied to the side edge (left or right), never the top or bottom.
+- A failed provider command's error says "exit status: 1", not "exit exit status: 1".
 - A card shown on an empty screen could vanish right away: when the compositor configured the new surface a second time (sway does, right after mapping it), poshanka answered with a blank buffer, so a lone notification was never visible until the next update. The last frame is now repainted instead.
 - Every repaint leaked a Wayland buffer and its shared-memory pool: poshanka dropped them without destroying them, so the compositor kept their memory for as long as poshanka ran (a card's worth for each update). Pools are now destroyed right after use and buffers once the compositor releases them; surfaces the compositor closes are destroyed too.
 - Notifications arriving in quick succession could leave the whole stack blank until the next update: when the stack was resized again before the compositor answered the previous resize, that late answer took the newest frame and, its size not matching, painted a transparent buffer instead. Late answers to older sizes are now skipped.
