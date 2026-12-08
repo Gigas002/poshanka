@@ -686,7 +686,7 @@ dependencies = [
 
 [[package]]
 name = "libposhanka"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "rustix",
  "serde",
@@ -947,7 +947,7 @@ dependencies = [
 
 [[package]]
 name = "poshanka"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "clap",
  "libc",
@@ -968,7 +968,7 @@ dependencies = [
 
 [[package]]
 name = "poshanka-gui-ui"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64-ng",
  "parley",
@@ -981,7 +981,7 @@ dependencies = [
 
 [[package]]
 name = "poshanka-wayland"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "rustix",
  "tempfile",
