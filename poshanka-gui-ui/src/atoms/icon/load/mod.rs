@@ -293,7 +293,7 @@ fn load_svg_pixmap(path: &Path, size: u32) -> Result<Pixmap, RenderError> {
         .map_err(|e| RenderError(format!("read icon {}: {e}", path.display())))?;
 
     let opts = resvg::usvg::Options::default();
-    let tree = resvg::usvg::Tree::from_data(&data, &opts)
+    let tree = resvg::usvg::Tree::from_data(&data, &opts, &resvg::usvg::Resolvers::default())
         .map_err(|e| RenderError(format!("parse svg {}: {e}", path.display())))?;
 
     let tree_size = tree.size();
