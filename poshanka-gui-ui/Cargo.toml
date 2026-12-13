@@ -16,7 +16,7 @@ icons = ["dep:resvg", "dep:base64-ng", "vello_cpu/png"]
 [dependencies]
 base64-ng = { version = "2", optional = true }
 parley = "0.14"
-resvg = { version = "0.50", optional = true }
+resvg = { version = "0.51", optional = true }
 thiserror = "2"
 tracing = "0.1"
 vello_cpu = { version = "0.5", default-features = false, features = ["std", "text", "u8_pipeline"] }
