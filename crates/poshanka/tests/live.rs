@@ -135,9 +135,8 @@ fn every_card_of_a_stack_is_drawn() {
     assert_eq!(gap.count(common::CARD_BG), 0);
 }
 
-/// Every repaint creates a buffer from a new shm pool; both must be given
-/// back to the compositor, or it keeps their memory for as long as poshanka
-/// runs.
+/// Every repaint takes a buffer from the one shm pool; each must be given back to the
+/// compositor, or it keeps their memory for as long as poshanka runs.
 #[test]
 fn buffers_and_pools_are_destroyed_after_use() {
     let sway = sway_or_skip!();
@@ -159,13 +158,9 @@ fn buffers_and_pools_are_destroyed_after_use() {
     };
     let created = requests("wl_shm_pool", ".create_buffer(");
     assert!(created >= 20, "{created} buffers created");
-    // Pools right away; buffers once the compositor releases them, or with
-    // their surface.
-    assert_eq!(
-        requests("wl_shm_pool", ".destroy()"),
-        created,
-        "pools destroyed"
-    );
+    // One pool for them all; buffers destroyed once the compositor releases them, or
+    // with their surface.
+    assert_eq!(requests("wl_shm", ".create_pool("), 1, "one pool");
     let destroyed = requests("wl_buffer", ".destroy()");
     assert_eq!(
         destroyed, created,
