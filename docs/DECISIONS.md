@@ -232,3 +232,27 @@ moved from `docs/CRATES.md` to `crates/README.md`, where the template keeps them
 rules are what that README says, so one file holds them. **Alternatives**: keep
 `docs/CRATES.md` and add a short `crates/README.md` pointing to it (two files to keep in
 step).
+
+## 2026-12-22 The overlay on smithay-client-toolkit
+
+**Decision** (the user, through the QA selector): `poshanka-wayland` is built on
+`smithay-client-toolkit` 0.21 (default features off) for the registry, compositor,
+outputs (their names, for `[layer].output`), seat, pointer, touch, layer shell, shared
+memory and cursor shape; it needs no raw dispatch. Globals are bound at sctk's highest
+versions: `wl_compositor` 6 (was 5), `wl_seat` 10 (was 7); `zwlr_layer_shell_v1` 4 and
+`wl_output` 4 as before. What changes with it:
+- **Buffers**: one shared-memory pool (memfd) for every paint, its slots reused once the
+  compositor releases them, and a released buffer of the same size refilled. Before, each
+  paint made a file in `/dev/shm`, a pool and a buffer.
+- **Cursor**: on enter, the pointer is set to the default arrow through
+  `wp_cursor_shape_v1` when the compositor has it; before, the overlay set none.
+- **Startup**: the compositor, the layer shell and `wl_shm` are required at connect (an
+  error names the missing one); before, a missing layer shell left poshanka running with
+  nothing shown.
+
+The configure size handshake (asked sizes checked off by their answers) is unchanged;
+sctk acknowledges the configures. **Why**: the user's choice: less protocol code to keep,
+at sctk's protocol versions. **Alternatives**: keeping the raw `wayland-client` code.
+**Cost**: a dependency with its own release pace; `poshanka-wayland` no longer depends
+on `tempfile` or `wayland-protocols-wlr`. The overlay still draws at scale 1.
+
