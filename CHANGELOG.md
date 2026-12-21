@@ -4,6 +4,10 @@
 
 ### Changed
 
+- The crates moved into `crates/`, each in the folder of its name.
+- **Breaking**: `libposhanka` is now `poshanka-core` (Rust path
+  `poshanka_core`); depend on `poshanka-core` instead.
+- Tags no longer publish to crates.io for now: a release is on GitHub only.
 - Dependencies updated to their latest releases, including `resvg` 0.51.
 
 ## [0.2.0] - 2026-12-08
