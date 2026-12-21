@@ -4,7 +4,7 @@ use super::parse_list_output;
 fn parses_wire_list_line() {
     let raw = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/feed-fixtures/list.jsonl"
+        "/../../examples/feed-fixtures/list.jsonl"
     ));
     let items = parse_list_output(raw.trim()).expect("wire list");
     assert_eq!(items.len(), 2);

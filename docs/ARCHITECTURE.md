@@ -15,8 +15,8 @@ onto this repository.
 | `poshanka-gui-ui` | Design system | The look, from plain values: colors and the style's choices, text and markup, icons, shapes, a card measured and painted, a stack of cards composed |
 | `poshanka` | Frontend | The binary: cli, config, settings, logger, signals, the loop, the popups' screen (state, view model, view) and card widgets |
 
-What each may depend on, and who owns what: [CRATES.md](CRATES.md). The crates sit at the
-repository root, not in `crates/` (§2).
+What each may depend on, and who owns what: [CRATES.md](CRATES.md). The crates sit in
+`crates/` (§2).
 
 ---
 
@@ -140,11 +140,11 @@ crates/
     src/                #   ui/ (the loop, input), screens/, widgets/
 ```
 
-Names are the project's: an existing `lib<name>` or `<name>-cli` keeps its name, as long as
-the layers stay apart. **This repository** keeps its crates at the root, not in `crates/`:
-§0 lists them. Shared dependency versions live in `[workspace.dependencies]`, the
-workspace's own crates included; crates use `name.workspace = true`. Every crate has
-`[lints] workspace = true`.
+Names are the project's: an existing `lib<name>` or `<name>-cli` keeps its name, as long
+as the layers stay apart. **This repository** keeps its crates in `crates/`, each in the
+folder of its name: §0 lists them. Shared dependency versions live in
+`[workspace.dependencies]`, the workspace's own crates included; crates use
+`name.workspace = true`. Every crate has `[lints] workspace = true`.
 
 ---
 
@@ -360,7 +360,7 @@ Tests must never touch the user's real files, services or network:
 - Network code is tested against a local mock server, never a live API.
 - Tests that need real hardware or services are `#[ignore]`, with the reason in the
   attribute and a manual checklist in the docs.
-- `poshanka/tests/live.rs` runs the real binary in a headless sway (each test
+- `crates/poshanka/tests/live.rs` runs the real binary in a headless sway (each test
   its own, in a private runtime directory), feeds it notifications through a
   FIFO, clicks cards with a virtual pointer, records the provider calls with a
   stand-in `notredctl`, and reads back pixels with `grim`. Without `sway` and

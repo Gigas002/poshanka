@@ -40,7 +40,7 @@ fn copy_dir_all(src: &Path, dst: &Path) {
 /// files on disk (e.g. to exercise `reload()`) without touching the real
 /// `examples/` fixtures.
 fn temp_examples() -> (tempfile::TempDir, PathBuf) {
-    let examples = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../examples"));
+    let examples = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples"));
     let dir = tempfile::tempdir().unwrap();
     copy_dir_all(examples, dir.path());
     let config_path = dir.path().join("config.toml");

@@ -11,7 +11,7 @@ use super::{
 fn deserializes_examples_config() {
     let path = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/config.toml"
+        "/../../examples/config.toml"
     ));
     let cfg = Config::load(path).expect("examples/config.toml must parse");
     assert_eq!(cfg.paths.theme, "theme.toml");
@@ -99,7 +99,7 @@ fn load_missing_file_errors() {
 fn deserializes_urgency_low_fragment() {
     let path = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/urgency/low/config.toml"
+        "/../../examples/urgency/low/config.toml"
     ));
     let frag = FragmentConfig::load(path).expect("urgency/low/config.toml must parse");
     assert_eq!(frag.override_meta.kind, OverrideType::Urgency);
@@ -115,7 +115,7 @@ fn deserializes_urgency_low_fragment() {
 fn deserializes_urgency_critical_fragment() {
     let path = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/urgency/critical/config.toml"
+        "/../../examples/urgency/critical/config.toml"
     ));
     let frag = FragmentConfig::load(path).expect("urgency/critical/config.toml must parse");
     assert_eq!(frag.override_meta.kind, OverrideType::Urgency);
@@ -126,7 +126,7 @@ fn deserializes_urgency_critical_fragment() {
 fn deserializes_app_fragment() {
     let path = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/apps/some_app/config.toml"
+        "/../../examples/apps/some_app/config.toml"
     ));
     let frag = FragmentConfig::load(path).expect("apps/some_app/config.toml must parse");
     assert_eq!(frag.override_meta.kind, OverrideType::App);
@@ -168,7 +168,10 @@ fn deserializes_app_urgency_nested_fragments() {
         ("urgency/critical/config.toml", UrgencyLevel::Critical),
     ] {
         let path_str = format!(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/apps/some_app/{}"),
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../examples/apps/some_app/{}"
+            ),
             suffix
         );
         let path = Path::new(&path_str);
@@ -251,7 +254,7 @@ fn unknown_theme_keys_are_reported_in_fragments_too() {
 
 #[test]
 fn every_example_file_has_only_known_keys() {
-    let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples");
+    let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let read = |rel: &str| std::fs::read_to_string(examples.join(rel)).unwrap();
     let (_, unknown): (super::Config, _) = super::parse_toml(&read("config.toml")).unwrap();
     assert!(unknown.is_empty(), "config.toml: {unknown:?}");

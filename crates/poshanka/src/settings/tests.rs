@@ -9,7 +9,7 @@ use crate::config::{Config, FragmentConfig, OverrideType, UrgencyLevel};
 use crate::theme::{FragmentTheme, Theme};
 
 fn examples_dir() -> std::path::PathBuf {
-    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../examples")).to_path_buf()
+    Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples")).to_path_buf()
 }
 
 fn load_examples() -> (Config, std::path::PathBuf, Theme) {

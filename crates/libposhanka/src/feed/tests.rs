@@ -47,7 +47,7 @@ fn missing_progress_fields_default_to_none_and_false() {
 fn fixtures_dir() -> std::path::PathBuf {
     Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/feed-fixtures"
+        "/../../examples/feed-fixtures"
     ))
     .to_path_buf()
 }

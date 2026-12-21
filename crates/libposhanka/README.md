@@ -5,7 +5,7 @@ lines, the first `list`, and the commands a click or a tap sends. No config file
 command line, no drawing.
 
 May depend on: no workspace crate; restricted libraries: `serde_json`
-([docs/CRATES.md](../docs/CRATES.md)).
+([docs/CRATES.md](../../docs/CRATES.md)).
 
 | Module | What |
 | ------ | ---- |

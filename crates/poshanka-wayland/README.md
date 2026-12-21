@@ -6,7 +6,7 @@ touches on it as plain events with their position. It knows nothing of notificat
 how the image was drawn.
 
 May depend on: no workspace crate; restricted libraries: `wayland-client`,
-`wayland-protocols-wlr` ([docs/CRATES.md](../docs/CRATES.md)).
+`wayland-protocols-wlr` ([docs/CRATES.md](../../docs/CRATES.md)).
 
 | Item | What |
 | ---- | ---- |

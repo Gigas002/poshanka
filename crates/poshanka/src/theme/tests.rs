@@ -8,7 +8,7 @@ use super::{FragmentTheme, IconPosition, ProgressMode, TextAlignment, Theme, res
 fn deserializes_examples_theme() {
     let path = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/theme.toml"
+        "/../../examples/theme.toml"
     ));
     let theme = Theme::load(path).expect("examples/theme.toml must parse");
     assert_eq!(theme.font.name, "Noto Sans");
@@ -81,7 +81,7 @@ fn load_missing_theme_errors() {
 fn deserializes_urgency_low_fragment_theme() {
     let path = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/urgency/low/theme.toml"
+        "/../../examples/urgency/low/theme.toml"
     ));
     let frag = FragmentTheme::load(path).expect("urgency/low/theme.toml must parse");
     let colors = frag.colors.as_ref().unwrap();
@@ -96,7 +96,7 @@ fn deserializes_urgency_low_fragment_theme() {
 fn deserializes_urgency_critical_fragment_theme() {
     let path = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/urgency/critical/theme.toml"
+        "/../../examples/urgency/critical/theme.toml"
     ));
     let frag = FragmentTheme::load(path).expect("urgency/critical/theme.toml must parse");
     let colors = frag.colors.as_ref().unwrap();
@@ -108,7 +108,7 @@ fn deserializes_urgency_critical_fragment_theme() {
 fn deserializes_app_full_fragment_theme() {
     let path = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/apps/some_app/theme.toml"
+        "/../../examples/apps/some_app/theme.toml"
     ));
     let frag = FragmentTheme::load(path).expect("apps/some_app/theme.toml must parse");
     let font = frag.font.as_ref().unwrap();
@@ -121,7 +121,10 @@ fn deserializes_app_full_fragment_theme() {
 fn deserializes_app_nested_urgency_fragment_themes() {
     for suffix in ["urgency/low/theme.toml", "urgency/critical/theme.toml"] {
         let path_str = format!(
-            concat!(env!("CARGO_MANIFEST_DIR"), "/../examples/apps/some_app/{}"),
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../examples/apps/some_app/{}"
+            ),
             suffix
         );
         let path = Path::new(&path_str);
@@ -135,7 +138,7 @@ fn deserializes_app_nested_urgency_fragment_themes() {
 fn apply_fragment_replaces_color_keys_present_in_fragment() {
     let path = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/theme.toml"
+        "/../../examples/theme.toml"
     ));
     let base = Theme::load(path).unwrap();
 
@@ -163,7 +166,7 @@ fn apply_fragment_replaces_color_keys_present_in_fragment() {
 fn apply_fragment_with_no_overrides_is_identity() {
     let path = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/theme.toml"
+        "/../../examples/theme.toml"
     ));
     let base = Theme::load(path).unwrap();
     let merged = base.apply_fragment(&FragmentTheme::default());
@@ -176,7 +179,7 @@ fn apply_fragment_with_no_overrides_is_identity() {
 fn apply_fragment_replaces_whole_section_when_present() {
     let path = Path::new(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../examples/theme.toml"
+        "/../../examples/theme.toml"
     ));
     let base = Theme::load(path).unwrap();
 
