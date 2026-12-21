@@ -1,4 +1,4 @@
-# libposhanka
+# poshanka-core
 
 Notifications as a provider (notred) sends them, and the provider itself: its feed script's
 lines, the first `list`, and the commands a click or a tap sends. No config files, no

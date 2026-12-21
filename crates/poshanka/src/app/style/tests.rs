@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use libposhanka::{NotificationView, Urgency};
+use poshanka_core::{NotificationView, Urgency};
 
 use crate::ui::StyleSource;
 

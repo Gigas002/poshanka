@@ -40,18 +40,18 @@ jobs:
         run: cargo test --workspace --all-features --verbose
       - name: Run tests (--no-default-features)
         run: cargo test --workspace --no-default-features --verbose
-      - name: Generate coverage report (libposhanka)
+      - name: Generate coverage report (poshanka-core)
         run: |
-          cargo llvm-cov --all-features -p libposhanka --lcov --output-path lcov-libposhanka.info
+          cargo llvm-cov --all-features -p poshanka-core --lcov --output-path lcov-poshanka-core.info
       - name: Generate coverage report (poshanka)
         run: |
           cargo llvm-cov --all-features -p poshanka --lcov --output-path lcov-poshanka.info
-      - name: Upload libposhanka coverage to Codecov
+      - name: Upload poshanka-core coverage to Codecov
         uses: codecov/codecov-action@v7
         with:
-          files: ./lcov-libposhanka.info
-          flags: libposhanka
-          name: libposhanka
+          files: ./lcov-poshanka-core.info
+          flags: poshanka-core
+          name: poshanka-core
           fail_ci_if_error: false
           verbose: true
         env:

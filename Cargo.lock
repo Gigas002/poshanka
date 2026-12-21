@@ -709,18 +709,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "libposhanka"
-version = "0.2.1"
-dependencies = [
- "rustix",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror",
- "tracing",
-]
-
-[[package]]
 name = "linebender_resource_handle"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -975,7 +963,7 @@ version = "0.2.1"
 dependencies = [
  "clap",
  "libc",
- "libposhanka",
+ "poshanka-core",
  "poshanka-gui-ui",
  "poshanka-wayland",
  "rustix",
@@ -988,6 +976,18 @@ dependencies = [
  "tracing-subscriber",
  "wayland-client",
  "wayland-protocols-wlr",
+]
+
+[[package]]
+name = "poshanka-core"
+version = "0.2.1"
+dependencies = [
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tracing",
 ]
 
 [[package]]

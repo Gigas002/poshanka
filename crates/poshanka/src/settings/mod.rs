@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use libposhanka::SubscriberSpec;
+use poshanka_core::SubscriberSpec;
 use poshanka_gui_ui::{CardStyle, IconPos, ProgressMode, TextAlign, parse_hex_rgba_to_bgra};
 
 use crate::config::{Config, FragmentConfig, LayerShell, OverrideType, UrgencyLevel};

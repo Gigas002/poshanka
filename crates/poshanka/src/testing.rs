@@ -4,7 +4,7 @@
 
 use std::collections::VecDeque;
 
-use libposhanka::{FeedSignal, NotificationView, Urgency};
+use poshanka_core::{FeedSignal, NotificationView, Urgency};
 use poshanka_gui_ui::{CardStyle, IconPos, ProgressMode, TextAlign};
 use poshanka_wayland::Image;
 

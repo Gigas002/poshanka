@@ -1,7 +1,7 @@
 //! The cards to draw, built from the stack's state: each notification's style (from the
 //! style source, overrides applied) and its content, in the provider's order.
 
-use libposhanka::{IconRef, NotificationView, RawIconData};
+use poshanka_core::{IconRef, NotificationView, RawIconData};
 use poshanka_gui_ui::{Card, CardStyle};
 
 use super::StackScreen;

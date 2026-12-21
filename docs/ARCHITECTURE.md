@@ -10,7 +10,7 @@ onto this repository.
 
 | Crate | Layer | Owns |
 | ----- | ----- | ---- |
-| `libposhanka` | Domain and use cases | The popup model and the provider feed (notifications from notred); headless |
+| `poshanka-core` | Domain and use cases | The popup model and the provider feed (notifications from notred); headless |
 | `poshanka-wayland` | Platform (Wayland) | The Wayland connection: a layer-shell surface per output (or the named one) showing one image, its buffers and size handshake, clicks and touches as plain events |
 | `poshanka-gui-ui` | Design system | The look, from plain values: colors and the style's choices, text and markup, icons, shapes, a card measured and painted, a stack of cards composed |
 | `poshanka` | Frontend | The binary: cli, config, settings, logger, signals, the loop, the popups' screen (state, view model, view) and card widgets |

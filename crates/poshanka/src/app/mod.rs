@@ -10,7 +10,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::mpsc;
 
-use libposhanka::{FeedSignal, NotificationView, ProviderSpec, fetch_list, spawn_feed_exec};
+use poshanka_core::{FeedSignal, NotificationView, ProviderSpec, fetch_list, spawn_feed_exec};
 use poshanka_wayland::{Corner, Overlay, OverlaySpec};
 use tracing::{info, warn};
 

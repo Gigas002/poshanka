@@ -5,8 +5,8 @@ use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::Receiver;
 
-use libposhanka::feed::drain_wakeup;
-use libposhanka::{FeedSignal, ProviderSpec};
+use poshanka_core::feed::drain_wakeup;
+use poshanka_core::{FeedSignal, ProviderSpec};
 use poshanka_wayland::{Image, Overlay};
 use tracing::warn;
 
@@ -110,9 +110,9 @@ impl Provider for CommandProvider {
 /// Runs `action` with `spec`'s command, logging a failure.
 fn run_action(spec: &ProviderSpec, action: ProviderAction) {
     let (id, result) = match action {
-        ProviderAction::Close(id) => (id, libposhanka::close(spec, id)),
-        ProviderAction::Activate(id) => (id, libposhanka::activate(spec, id, None)),
-        ProviderAction::Input(id, kind) => (id, libposhanka::input(spec, id, kind)),
+        ProviderAction::Close(id) => (id, poshanka_core::close(spec, id)),
+        ProviderAction::Activate(id) => (id, poshanka_core::activate(spec, id, None)),
+        ProviderAction::Input(id, kind) => (id, poshanka_core::input(spec, id, kind)),
     };
     if let Err(err) = result {
         warn!(id, %err, "provider command failed");

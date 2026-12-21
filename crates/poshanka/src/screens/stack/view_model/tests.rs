@@ -1,4 +1,4 @@
-use libposhanka::{IconRef, RawIconData};
+use poshanka_core::{IconRef, RawIconData};
 use poshanka_wayland::Corner;
 
 use super::*;

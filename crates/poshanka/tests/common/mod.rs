@@ -545,7 +545,7 @@ impl Poshanka {
             .command(env!("CARGO_BIN_EXE_poshanka"))
             .arg("--config")
             .arg(p("config.toml"))
-            .env("RUST_LOG", "libposhanka=debug,poshanka=debug")
+            .env("RUST_LOG", "poshanka_core=debug,poshanka=debug")
             .env("NO_COLOR", "1")
             .envs(std::env::var_os("PSK_WAYLAND_DEBUG").map(|_| ("WAYLAND_DEBUG", "1")))
             .envs(env.iter().copied())

@@ -2,7 +2,7 @@ use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::sync::mpsc;
 
-use libposhanka::FeedSignal;
+use poshanka_core::FeedSignal;
 
 use super::*;
 use crate::testing::notification;

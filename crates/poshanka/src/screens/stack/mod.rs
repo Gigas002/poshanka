@@ -13,7 +13,7 @@
 //!   └──────────────────────────┘
 //! ```
 
-use libposhanka::{NotificationState, NotificationView};
+use poshanka_core::{NotificationState, NotificationView};
 use poshanka_gui_ui::CardRow;
 use poshanka_wayland::{Button, Corner, Event};
 

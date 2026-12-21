@@ -1,9 +1,9 @@
 //! Integration test with a live notification provider (notred + notredctl).
 //!
 //! Run manually when notred is running:
-//! `NOTREDCTL=notredctl cargo test -p libposhanka --test live_provider -- --ignored`
+//! `NOTREDCTL=notredctl cargo test -p poshanka-core --test live_provider -- --ignored`
 
-use libposhanka::{ProviderSpec, fetch_list};
+use poshanka_core::{ProviderSpec, fetch_list};
 
 #[test]
 #[ignore = "requires live provider daemon"]

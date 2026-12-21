@@ -3,7 +3,7 @@
 //! the feed's news, and shows the stack again when it changed. Each port has a real
 //! implementation in `app` and a fake in `testing`.
 
-use libposhanka::{FeedSignal, NotificationView};
+use poshanka_core::{FeedSignal, NotificationView};
 use poshanka_gui_ui::CardStyle;
 use poshanka_wayland::{Event, Image};
 use tracing::info;

@@ -24,10 +24,10 @@ flowchart TD
         poshanka_wayland[poshanka-wayland]
     end
     subgraph l3 [Domain and use cases]
-        libposhanka[libposhanka]
+        poshanka_core[poshanka-core]
     end
 
-    poshanka --> libposhanka
+    poshanka --> poshanka_core
     poshanka --> poshanka_wayland
     poshanka --> poshanka_gui_ui
 ```
@@ -37,10 +37,10 @@ flowchart TD
 <!-- crates:begin -->
 | Crate | Depends on | Tests also use | Restricted dependencies |
 | ----- | ---------- | -------------- | ----------------------- |
-| `libposhanka` |  |  | `serde_json` |
+| `poshanka-core` |  |  | `serde_json` |
 | `poshanka-wayland` |  |  | `wayland-client`, `wayland-protocols-wlr` |
 | `poshanka-gui-ui` |  |  | `parley`, `resvg`, `vello_cpu` |
-| `poshanka` | `libposhanka`, `poshanka-gui-ui`, `poshanka-wayland` | `wayland-client`, `wayland-protocols-wlr` | `clap`, `toml`, `tracing-subscriber` |
+| `poshanka` | `poshanka-core`, `poshanka-gui-ui`, `poshanka-wayland` | `wayland-client`, `wayland-protocols-wlr` | `clap`, `toml`, `tracing-subscriber` |
 <!-- crates:end -->
 
 - **Depends on**: the workspace crates a crate may use; **Tests also use**: the workspace
@@ -60,7 +60,7 @@ flowchart TD
 
 | Crate | Layer | Owns | Never |
 | ----- | ----- | ---- | ----- |
-| `libposhanka` | Domain and use cases | The popup model and the provider feed (notifications from notred); headless | Wayland, drawing |
+| `poshanka-core` | Domain and use cases | The popup model and the provider feed (notifications from notred); headless | Wayland, drawing |
 | `poshanka-wayland` | Platform (Wayland) | The Wayland connection: a layer-shell surface per output (or the named one) showing one image, its buffers and size handshake, clicks and touches as plain events | the popup model, the look |
 | `poshanka-gui-ui` | Design system | The look, from plain values: colors and the style's choices, text and markup, icons, shapes, a card measured and painted, a stack of cards composed | domain types, the Wayland connection |
 | `poshanka` | Frontend | The binary: cli, config, settings, logger, signals, the loop, the popups' screen (state, view model, view) and card widgets | the popup rules, protocol code |
