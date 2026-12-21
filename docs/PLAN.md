@@ -48,7 +48,7 @@ messages; their targets name the new crates (`poshanka_wayland`, `poshanka_gui_u
 | poshanka | `screens/stack/` | State (notifications, card extents); `view_model/` (style and content per card); `view/` (the composed image) |
 | poshanka | `app/` | Start-up, the style source (theme and overrides), the real ports |
 
-**Crate rules**: [CRATES.md](CRATES.md) as agreed; no change.
+**Crate rules**: [CRATES.md](../crates/README.md) as agreed; no change.
 
 **Screens**: one, the stack.
 

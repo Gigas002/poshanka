@@ -5,7 +5,7 @@ them composed into one image, from plain values (a `CardStyle` and a `Card`). It
 neither the provider nor Wayland.
 
 May depend on: no workspace crate; restricted libraries: `parley`, `resvg`, `vello_cpu`
-([docs/CRATES.md](../../docs/CRATES.md)).
+([crates/README.md](../README.md)).
 
 Features: `icons` (PNG and SVG icons, raw icon pixels; without it a card shows a square in
 the icon's place).

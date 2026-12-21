@@ -4,7 +4,7 @@ The binary: it reads `config.toml`, the theme and its override fragments, and ru
 stack until `SIGTERM` or `SIGINT`.
 
 May depend on: `poshanka-core`, `poshanka-gui-ui`, `poshanka-wayland`; restricted libraries:
-`clap`, `toml`, `tracing-subscriber` ([docs/CRATES.md](../../docs/CRATES.md)).
+`clap`, `toml`, `tracing-subscriber` ([crates/README.md](../README.md)).
 
 Features: `icons` (default: PNG and SVG icons and raw icon pixels, `poshanka-gui-ui`'s).
 
