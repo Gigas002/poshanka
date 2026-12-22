@@ -39,7 +39,7 @@ flowchart TD
 | Crate | Depends on | Tests also use | Restricted dependencies |
 | ----- | ---------- | -------------- | ----------------------- |
 | `poshanka-core` |  |  | `serde_json` |
-| `poshanka-wayland` |  |  | `wayland-client`, `wayland-protocols-wlr` |
+| `poshanka-wayland` |  |  | `smithay-client-toolkit`, `wayland-client`, `wayland-protocols` |
 | `poshanka-gui-ui` |  |  | `parley`, `resvg`, `vello_cpu` |
 | `poshanka` | `poshanka-core`, `poshanka-gui-ui`, `poshanka-wayland` | `wayland-client`, `wayland-protocols-wlr` | `clap`, `toml`, `tracing-subscriber` |
 <!-- crates:end -->
@@ -52,7 +52,7 @@ flowchart TD
   crates that list it; every other library is free to use by the rules of ARCHITECTURE.md
   §10. The restricted libraries:
   <!-- restricted:begin -->
-  `clap`, `crossterm`, `dirs`, `parley`, `ratatui`, `resvg`, `serde_json`, `toml`, `tracing-subscriber`, `vello_cpu`, `wayland-client`, `wayland-protocols-wlr`
+  `clap`, `crossterm`, `dirs`, `parley`, `ratatui`, `resvg`, `serde_json`, `smithay-client-toolkit`, `toml`, `tracing-subscriber`, `vello_cpu`, `wayland-client`, `wayland-protocols`, `wayland-protocols-wlr`
   <!-- restricted:end -->
 - A table lists what is **allowed**, not what is used: an edge can be added here before
   its first use.
@@ -62,7 +62,7 @@ flowchart TD
 | Crate | Layer | Owns | Never |
 | ----- | ----- | ---- | ----- |
 | `poshanka-core` | Domain and use cases | The popup model and the provider feed (notifications from notred); headless | Wayland, drawing |
-| `poshanka-wayland` | Platform (Wayland) | The Wayland connection: a layer-shell surface per output (or the named one) showing one image, its buffers and size handshake, clicks and touches as plain events | the popup model, the look |
+| `poshanka-wayland` | Platform (Wayland) | The Wayland connection: a layer-shell surface per output (or the named one) showing one image at each surface's scale, its buffers and size handshake, clicks and touches as plain events | the popup model, the look |
 | `poshanka-gui-ui` | Design system | The look, from plain values: colors and the style's choices, text and markup, icons, shapes, a card measured and painted, a stack of cards composed | domain types, the Wayland connection |
 | `poshanka` | Frontend | The binary: cli, config, settings, logger, signals, the loop, the popups' screen (state, view model, view) and card widgets | the popup rules, protocol code |
 

@@ -233,6 +233,51 @@ rules are what that README says, so one file holds them. **Alternatives**: keep
 `docs/CRATES.md` and add a short `crates/README.md` pointing to it (two files to keep in
 step).
 
+## 2026-12-22 The overlay on smithay-client-toolkit
+
+**Decision** (the user, through the QA selector): `poshanka-wayland` is built on
+`smithay-client-toolkit` 0.21 (default features off) for the registry, compositor,
+outputs (their names, for `[layer].output`), seat, pointer, touch, layer shell, shared
+memory and cursor shape; it needs no raw dispatch. Globals are bound at sctk's highest
+versions: `wl_compositor` 6 (was 5), `wl_seat` 10 (was 7); `zwlr_layer_shell_v1` 4 and
+`wl_output` 4 as before. What changes with it:
+- **Buffers**: one shared-memory pool (memfd) for every paint, its slots reused once the
+  compositor releases them, and a released buffer of the same size refilled. Before, each
+  paint made a file in `/dev/shm`, a pool and a buffer.
+- **Cursor**: on enter, the pointer is set to the default arrow through
+  `wp_cursor_shape_v1` when the compositor has it; before, the overlay set none.
+- **Startup**: the compositor, the layer shell and `wl_shm` are required at connect (an
+  error names the missing one); before, a missing layer shell left poshanka running with
+  nothing shown.
+
+The configure size handshake (asked sizes checked off by their answers) is unchanged;
+sctk acknowledges the configures. **Why**: the user's choice: less protocol code to keep,
+at sctk's protocol versions. **Alternatives**: keeping the raw `wayland-client` code.
+**Cost**: a dependency with its own release pace; `poshanka-wayland` no longer depends
+on `tempfile` or `wayland-protocols-wlr`. The overlay still draws at scale 1.
+
+
+## 2026-12-22 The stack drawn at each surface's scale
+
+**Decision** (the user): poshanka supports HiDPI through the Wayland protocols. Each
+surface is drawn at its scale: the compositor's preferred scale from
+`wp_fractional_scale_v1`, the buffer mapped back to the logical size with
+`wp_viewporter`; without those two, the integer scale sctk tracks
+(`wl_surface.preferred_buffer_scale`, or the outputs the surface is on) as the buffer
+scale. `poshanka-wayland` takes a `Scene` (the logical size and an image per `Scale`),
+says which scales to draw (`Overlay::scales`) and when a surface's scale changed
+(`Overlay::rescaled`, and the loop draws again). The cards are laid out once in logical
+pixels and painted at each scale (`paint_computed_at`, a uniform transform, so text is
+still hinted; icons loaded at their size in device pixels); the stack is laid out in
+logical pixels and each card placed at its position times the scale, rounded
+(`compose_stack_at`). Clicks and the cards' extents stay logical. A scene drawn before a
+scale changed is shown, through the viewport, at the next larger scale it has until it is
+drawn again. **Why**: sharp cards on scaled outputs, each output at its own scale, as the
+user asked. **Alternatives**: one image at the largest scale for every output (the
+compositor shrinks it on the others, softer there); scaling the theme's sizes instead of
+the drawing (every size and rounding in the measure code would change). **Cost**: a card
+painted once per distinct scale; at scale s, s² the pixels to paint and copy.
+
 ## 2026-12-22 Stop signals through signal-hook
 
 **Decision** (the user): the `SIGTERM`/`SIGINT` handlers come from `signal-hook`

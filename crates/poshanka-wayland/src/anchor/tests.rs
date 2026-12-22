@@ -1,5 +1,5 @@
 use super::Corner;
-use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::Anchor;
+use smithay_client_toolkit::shell::wlr_layer::Anchor;
 
 // ── Corner::parse ──────────────────────────────────────────────────────────────
 
@@ -27,15 +27,15 @@ fn unknown_anchor_falls_back_to_top_right() {
 
 #[test]
 fn anchor_bits_match_corner() {
-    assert_eq!(Corner::TopLeft.anchor_bits(), Anchor::Top | Anchor::Left);
-    assert_eq!(Corner::TopRight.anchor_bits(), Anchor::Top | Anchor::Right);
+    assert_eq!(Corner::TopLeft.anchor_bits(), Anchor::TOP | Anchor::LEFT);
+    assert_eq!(Corner::TopRight.anchor_bits(), Anchor::TOP | Anchor::RIGHT);
     assert_eq!(
         Corner::BottomLeft.anchor_bits(),
-        Anchor::Bottom | Anchor::Left
+        Anchor::BOTTOM | Anchor::LEFT
     );
     assert_eq!(
         Corner::BottomRight.anchor_bits(),
-        Anchor::Bottom | Anchor::Right
+        Anchor::BOTTOM | Anchor::RIGHT
     );
 }
 

@@ -7,7 +7,7 @@ use std::sync::mpsc::Receiver;
 
 use poshanka_core::feed::drain_wakeup;
 use poshanka_core::{FeedSignal, ProviderSpec};
-use poshanka_wayland::{Image, Overlay};
+use poshanka_wayland::{Overlay, Scale, Scene};
 use tracing::warn;
 
 use crate::error::Error;
@@ -41,8 +41,12 @@ impl WaylandDisplay {
 }
 
 impl Display for WaylandDisplay {
-    fn show(&mut self, image: Image) {
-        self.overlay.show(image);
+    fn show(&mut self, scene: Scene) {
+        self.overlay.show(scene);
+    }
+
+    fn scales(&self) -> Vec<Scale> {
+        self.overlay.scales()
     }
 
     fn hide(&mut self) {
@@ -61,6 +65,7 @@ impl Display for WaylandDisplay {
         Ok(Wake {
             stop: self.stop.is_some() && readable[0],
             events: self.overlay.events(),
+            rescaled: self.overlay.rescaled(),
         })
     }
 }

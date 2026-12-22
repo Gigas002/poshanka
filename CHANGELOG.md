@@ -9,6 +9,30 @@
   `poshanka_core`); depend on `poshanka-core` instead.
 - Tags no longer publish to crates.io for now: a release is on GitHub only.
 - Dependencies updated to their latest releases, including `resvg` 0.51.
+- The Wayland side is built on smithay-client-toolkit, binding `wl_compositor`
+  6 and `wl_seat` 10.
+- Painting takes its buffers from one shared-memory pool, refilling a released
+  buffer of the same size, instead of making a file in `/dev/shm`, a pool and a
+  buffer each time: fewer syscalls and less compositor work per repaint (by
+  reading the code; not measured).
+- A compositor without the layer shell, `wl_compositor` or `wl_shm` is an
+  error at startup, naming what is missing, instead of an overlay that never
+  shows.
+
+### Added
+
+- HiDPI: the stack is drawn at each output's scale instead of at 1x and stretched by the
+  compositor, so cards are sharp on scaled outputs. Fractional scales (1.25, 1.5) come
+  from `wp_fractional_scale_v1` and map back through `wp_viewporter`; without those, an
+  integer scale (`wl_surface.preferred_buffer_scale` or the output's) is the buffer scale.
+  Outputs at different scales each get their own drawing. Sizes in the theme stay in
+  logical pixels; at 1x nothing changes. Cost (by reading the code; not measured): each
+  card is painted once per distinct scale, and at scale s a paint has s² the pixels.
+
+### Fixed
+
+- The pointer shows the default arrow over the overlay (`wp_cursor_shape_v1`),
+  instead of the cursor it came with.
 
 ## [0.2.0] - 2026-12-08
 

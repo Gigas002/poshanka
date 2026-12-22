@@ -5,7 +5,7 @@
 
 use poshanka_core::{FeedSignal, NotificationView};
 use poshanka_gui_ui::CardStyle;
-use poshanka_wayland::{Event, Image};
+use poshanka_wayland::{Event, Scale, Scene};
 use tracing::info;
 
 use crate::error::Error;
@@ -34,12 +34,16 @@ pub struct Wake {
     pub stop: bool,
     /// Gestures on the shown stack.
     pub events: Vec<Event>,
+    /// A surface's scale changed: the stack should be drawn again.
+    pub rescaled: bool,
 }
 
 /// Where the stack is shown, and what the loop waits on.
 pub trait Display {
-    /// Shows `image`.
-    fn show(&mut self, image: Image);
+    /// Shows `scene`.
+    fn show(&mut self, scene: Scene);
+    /// The scales the stack should be drawn at.
+    fn scales(&self) -> Vec<Scale>;
     /// Shows nothing.
     fn hide(&mut self);
     /// Waits until something happens: the compositor, the stop signal, or the feed.
@@ -99,7 +103,7 @@ pub fn run(screen: &mut StackScreen, ports: Ports<'_>) -> Result<(), Error> {
                 provider.send(action);
             }
         }
-        if take_feed(screen, feed, styles) {
+        if take_feed(screen, feed, styles) || wake.rescaled {
             draw(screen, display, styles);
         }
     }
@@ -125,10 +129,10 @@ fn take_feed(screen: &mut StackScreen, feed: &mut dyn Feed, styles: &mut dyn Sty
 }
 
 fn draw(screen: &mut StackScreen, display: &mut dyn Display, styles: &mut dyn StyleSource) {
-    match view::draw(&view_model::build(screen, styles)) {
+    match view::draw(&view_model::build(screen, styles), &display.scales()) {
         Some(drawn) => {
             screen.laid_out(drawn.rows);
-            display.show(drawn.image);
+            display.show(drawn.scene);
         }
         None => {
             screen.laid_out(Vec::new());

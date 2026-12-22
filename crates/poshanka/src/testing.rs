@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 
 use poshanka_core::{FeedSignal, NotificationView, Urgency};
 use poshanka_gui_ui::{CardStyle, IconPos, ProgressMode, TextAlign};
-use poshanka_wayland::Image;
+use poshanka_wayland::{Scale, Scene};
 
 use crate::error::Error;
 use crate::screens::stack::ProviderAction;
@@ -75,14 +75,24 @@ pub struct FakeDisplay {
     pub wakes: VecDeque<Result<Wake, Error>>,
     /// What it was asked to show, in order.
     pub shown: Vec<Shown>,
-    /// The last image.
-    pub image: Option<Image>,
+    /// The last scene.
+    pub image: Option<Scene>,
+    /// The scales it says to draw at; 1× when empty.
+    pub scales: Vec<Scale>,
 }
 
 impl Display for FakeDisplay {
-    fn show(&mut self, image: Image) {
-        self.shown.push(Shown::Image(image.width, image.height));
-        self.image = Some(image);
+    fn show(&mut self, scene: Scene) {
+        self.shown.push(Shown::Image(scene.width, scene.height));
+        self.image = Some(scene);
+    }
+
+    fn scales(&self) -> Vec<Scale> {
+        if self.scales.is_empty() {
+            vec![Scale::ONE]
+        } else {
+            self.scales.clone()
+        }
     }
 
     fn hide(&mut self) {
@@ -94,7 +104,7 @@ impl Display for FakeDisplay {
         self.wakes.pop_front().unwrap_or_else(|| {
             Ok(Wake {
                 stop: true,
-                events: Vec::new(),
+                ..Wake::default()
             })
         })
     }

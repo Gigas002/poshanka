@@ -210,7 +210,13 @@ impl Sway {
         cmd
     }
 
-    /// Capture a region of the layout.
+    /// Sets the output's scale (`2`, `1.5`): the layout becomes `WIDTH / scale` wide.
+    pub fn set_scale(&self, scale: &str) {
+        self.try_msg(&["output", "HEADLESS-1", "scale", scale])
+            .unwrap_or_else(|| panic!("swaymsg output scale {scale} failed"));
+    }
+
+    /// Capture a region of the layout (in logical pixels; the image is in the output's).
     pub fn screenshot(&self, x: u32, y: u32, w: u32, h: u32) -> Image {
         let out = self
             .command("grim")

@@ -209,3 +209,47 @@ fn dump_preview_png() {
     let out = std::env::var("POSHANKA_PREVIEW").unwrap_or_else(|_| "preview.png".into());
     std::fs::write(out, pixmap.into_png().unwrap()).unwrap();
 }
+
+#[test]
+fn a_card_painted_at_scale_two_is_twice_the_pixels_of_the_same_card() {
+    let style = test_style();
+    let notification = test_card();
+    let font = FontContext::new(&style.font_name, style.font_size).expect("font");
+    let computed = measure_card(&style, &notification, &font).expect("measure");
+    let one = crate::paint_computed_at(&style, &computed, &font, 1.0).expect("paint at 1");
+    let two = crate::paint_computed_at(&style, &computed, &font, 2.0).expect("paint at 2");
+    assert_eq!((one.width, one.height), (computed.width, computed.height));
+    assert_eq!(
+        (two.width, two.height),
+        (computed.width * 2, computed.height * 2)
+    );
+    assert_eq!(two.stride, (two.width * 4) as i32);
+
+    // The 2 px border is 4 device pixels wide at scale 2, on the left edge's middle.
+    let mid = computed.height / 2;
+    assert_eq!(pixel_bgra(&one.data, one.stride, 1, mid), style.border_bgra);
+    assert_eq!(
+        pixel_bgra(&one.data, one.stride, 2, mid),
+        style.background_bgra
+    );
+    assert_eq!(
+        pixel_bgra(&two.data, two.stride, 3, mid * 2),
+        style.border_bgra
+    );
+    assert_eq!(
+        pixel_bgra(&two.data, two.stride, 4, mid * 2),
+        style.background_bgra
+    );
+}
+
+#[test]
+fn a_fractional_scale_rounds_the_frame_up() {
+    let style = test_style();
+    let notification = test_card();
+    let font = FontContext::new(&style.font_name, style.font_size).expect("font");
+    let computed = measure_card(&style, &notification, &font).expect("measure");
+    let frame = crate::paint_computed_at(&style, &computed, &font, 1.25).expect("paint");
+    assert_eq!(frame.width, crate::scaled_px(computed.width, 1.25));
+    assert_eq!(frame.height, crate::scaled_px(computed.height, 1.25));
+    assert_eq!(frame.data.len(), (frame.width * frame.height * 4) as usize);
+}
