@@ -341,3 +341,38 @@ fn layout_margin_sets_a_card_off_and_is_not_clickable() {
         poshanka.calls()
     );
 }
+
+/// In 2 × 2 pixel blocks of `img`, how many are not one color. A buffer drawn at 1x and
+/// scaled up to 2x (sway's nearest filter at integer scales) has none.
+fn mixed_blocks(img: &common::Image) -> usize {
+    (0..img.height / 2)
+        .flat_map(|by| (0..img.width / 2).map(move |bx| (bx * 2, by * 2)))
+        .filter(|&(x, y)| {
+            let p = img.pixel(x, y);
+            p != img.pixel(x + 1, y) || p != img.pixel(x, y + 1) || p != img.pixel(x + 1, y + 1)
+        })
+        .count()
+}
+
+#[test]
+fn at_scale_two_the_stack_is_drawn_at_twice_the_pixels() {
+    let sway = sway_or_skip!();
+    sway.set_scale("2");
+    let mut poshanka = Poshanka::start(&sway);
+    poshanka.show(&[notification(1, "sharp text at scale two", "")]);
+
+    // The layout is 640 wide: the card's logical place at the top-right corner.
+    let x = common::WIDTH / 2 - common::CARD_W;
+    let img = common::wait_for("the card drawn at 2x", || {
+        let img = sway.screenshot(x, 0, common::CARD_W, common::CARD_H);
+        (img.count(common::CARD_BG) > 0 && mixed_blocks(&img) > 0).then_some(img)
+    });
+    assert_eq!(
+        (img.width, img.height),
+        (common::CARD_W * 2, common::CARD_H * 2)
+    );
+    // The card's left border, 2 logical pixels: 4 device pixels, then the background.
+    let y = common::CARD_H;
+    assert_eq!(img.pixel(3, y), common::BORDER);
+    assert_eq!(img.pixel(4, y), common::CARD_BG);
+}

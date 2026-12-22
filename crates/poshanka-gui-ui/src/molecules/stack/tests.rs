@@ -11,7 +11,17 @@ fn solid_frame(id: u32, width: u32, height: u32, fill: u8) -> StackedFrame {
             stride,
             data,
         },
+        size: (width, height),
         margin: 0,
+    }
+}
+
+/// A card of `width` × `height` logical pixels painted at `scale`, filled with `fill`.
+fn scaled_frame(id: u32, width: u32, height: u32, scale: f64, fill: u8) -> StackedFrame {
+    let (pw, ph) = (scaled_px(width, scale), scaled_px(height, scale));
+    StackedFrame {
+        size: (width, height),
+        ..solid_frame(id, pw, ph, fill)
     }
 }
 
@@ -189,4 +199,57 @@ fn compose_stack_margins_are_per_card() {
     assert_eq!((rows[0].x_start, rows[0].x_end), (40, 140));
     assert_eq!((rows[1].x_start, rows[1].x_end), (20, 120));
     assert_eq!((rows[1].y_start, rows[1].y_end), (40, 60));
+}
+
+// ── scale ────────────────────────────────────────────────────────────────────
+
+#[test]
+fn at_scale_two_the_buffer_doubles_and_the_rows_stay_logical() {
+    let frames = [
+        scaled_frame(1, 100, 40, 2.0, 0xAA),
+        scaled_frame(2, 60, 20, 2.0, 0xBB),
+    ];
+    let one = compose_stack_at(
+        &[solid_frame(1, 100, 40, 0xAA), solid_frame(2, 60, 20, 0xBB)],
+        10,
+        true,
+        1.0,
+    );
+    let two = compose_stack_at(&frames, 10, true, 2.0);
+    assert_eq!((two.width, two.height), (one.width, one.height));
+    assert_eq!((two.width, two.height), (100, 70));
+    assert_eq!((two.frame.width, two.frame.height), (200, 140));
+    assert_eq!(two.rows, one.rows);
+
+    // The second card, right-aligned, starts at logical (40, 50): pixel (80, 100).
+    let px = |x: usize, y: usize| two.frame.data[y * two.frame.stride as usize + x * 4];
+    assert_eq!(px(80, 100), 0xBB);
+    assert_eq!(px(79, 100), 0, "left of the narrower card");
+    assert_eq!(px(80, 99), 0, "the gap");
+    assert_eq!(px(199, 139), 0xBB);
+}
+
+#[test]
+fn at_a_fractional_scale_cards_round_to_whole_pixels_inside_the_buffer() {
+    let frames = [
+        scaled_frame(1, 101, 41, 1.5, 0xAA),
+        scaled_frame(2, 101, 41, 1.5, 0xBB),
+    ];
+    let c = compose_stack_at(&frames, 5, false, 1.5);
+    assert_eq!((c.width, c.height), (101, 87));
+    assert_eq!((c.frame.width, c.frame.height), (152, 131));
+    assert_eq!(c.frame.data.len(), 152 * 131 * 4);
+    // The second card's top row: logical 46, pixel 69.
+    let px = |x: usize, y: usize| c.frame.data[y * c.frame.stride as usize + x * 4];
+    assert_eq!(px(0, 69), 0xBB);
+    assert_eq!(px(151, 130), 0xBB, "clipped to the buffer, not past it");
+}
+
+#[test]
+fn compose_stack_is_compose_stack_at_one() {
+    let frames = [solid_frame(1, 30, 10, 1), solid_frame(2, 20, 10, 2)];
+    let (frame, rows) = compose_stack(&frames, 3, true);
+    let at = compose_stack_at(&frames, 3, true, 1.0);
+    assert_eq!(frame, at.frame);
+    assert_eq!(rows, at.rows);
 }

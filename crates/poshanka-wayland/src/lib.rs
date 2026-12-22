@@ -8,6 +8,13 @@
 //! outputs appear; [`Overlay::hide`] takes the surfaces down. [`Overlay::wait`] sends what
 //! is queued, waits for the compositor or one of the caller's descriptors, and reads what
 //! arrived; [`Overlay::events`] hands over the gestures since.
+//!
+//! HiDPI: the image comes as a [`Scene`], drawn at each [`Scale`] that
+//! [`Overlay::scales`] asks for. A surface is drawn at the compositor's preferred scale
+//! (`wp_fractional_scale_v1`, mapped back to the logical size with `wp_viewporter`) or,
+//! without those, at its integer scale (`wl_surface.preferred_buffer_scale` or its
+//! outputs', as a buffer scale). [`Overlay::rescaled`] says when a surface's scale
+//! changed, and the scene should be drawn again.
 
 mod anchor;
 mod error;
@@ -17,6 +24,7 @@ pub use error::OverlayError;
 
 use std::collections::HashMap;
 use std::os::fd::BorrowedFd;
+use std::sync::Arc;
 
 use rustix::event::{PollFd, PollFlags, poll};
 use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState};
@@ -37,9 +45,16 @@ use smithay_client_toolkit::{delegate_dispatch2, delegate_registry, registry_han
 use tracing::{debug, warn};
 use wayland_client::globals::registry_queue_init;
 use wayland_client::protocol::{wl_output, wl_pointer, wl_seat, wl_shm, wl_surface, wl_touch};
-use wayland_client::{Connection, EventQueue, Proxy, QueueHandle};
+use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle};
 use wayland_protocols::wp::cursor_shape::v1::client::wp_cursor_shape_device_v1::{
     Shape, WpCursorShapeDeviceV1,
+};
+use wayland_protocols::wp::fractional_scale::v1::client::{
+    wp_fractional_scale_manager_v1::WpFractionalScaleManagerV1,
+    wp_fractional_scale_v1::{self, WpFractionalScaleV1},
+};
+use wayland_protocols::wp::viewporter::client::{
+    wp_viewport::WpViewport, wp_viewporter::WpViewporter,
 };
 
 const BTN_LEFT: u32 = 0x110;
@@ -61,6 +76,77 @@ pub struct Image {
     pub stride: i32,
     /// The pixels.
     pub data: Vec<u8>,
+}
+
+/// A scale a surface is drawn at, as a numerator over 120 (`wp_fractional_scale_v1`'s
+/// unit): 120 is 1×, 180 is 1.5×, 240 is 2×.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Scale(u32);
+
+impl Scale {
+    /// 1×: one buffer pixel per logical pixel.
+    pub const ONE: Self = Self(120);
+
+    /// The scale of `n`/120 (at least 1/120).
+    pub fn from_numerator(n: u32) -> Self {
+        Self(n.max(1))
+    }
+
+    /// The integer scale `n` (at least 1×).
+    pub fn from_integer(n: i32) -> Self {
+        Self(u32::try_from(n.max(1)).unwrap_or(1).saturating_mul(120))
+    }
+
+    /// The numerator over 120.
+    pub fn numerator(self) -> u32 {
+        self.0
+    }
+
+    /// The scale as a factor: 1.5 for 180.
+    pub fn factor(self) -> f64 {
+        f64::from(self.0) / 120.0
+    }
+
+    /// The whole number of times, when it is one (as a buffer scale must be).
+    fn integer(self) -> Option<i32> {
+        self.0
+            .is_multiple_of(120)
+            .then(|| i32::try_from(self.0 / 120).unwrap_or(1))
+    }
+}
+
+/// The overlay's image, drawn at one or more scales: what [`Overlay::show`] takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Scene {
+    /// Logical width: the surface's size, whatever the scale.
+    pub width: u32,
+    /// Logical height.
+    pub height: u32,
+    /// The image at each scale, its pixels the logical size times the scale, rounded up.
+    pub images: Vec<(Scale, Image)>,
+}
+
+impl Scene {
+    /// The image to show at `want`: that scale's; failing that (a scene drawn before the
+    /// scale changed), with a viewport the nearest larger one, else the largest; without
+    /// one, an integer scale's (a buffer scale must be whole), the largest up to `want`.
+    fn pick(&self, want: Scale, viewport: bool) -> Option<&(Scale, Image)> {
+        if let Some(exact) = self.images.iter().find(|(s, _)| *s == want) {
+            return Some(exact);
+        }
+        if viewport {
+            self.images
+                .iter()
+                .filter(|(s, _)| *s > want)
+                .min_by_key(|(s, _)| *s)
+                .or_else(|| self.images.iter().max_by_key(|(s, _)| *s))
+        } else {
+            self.images
+                .iter()
+                .filter(|(s, _)| s.integer().is_some() && *s <= want)
+                .max_by_key(|(s, _)| *s)
+        }
+    }
 }
 
 /// Where the overlay goes.
@@ -130,10 +216,39 @@ impl Overlay {
         Ok(Self { queue, state })
     }
 
-    /// Shows `image` on every eligible output, now and on outputs that appear later.
-    pub fn show(&mut self, image: Image) {
-        self.state.content = Some(image);
+    /// Shows `scene` on every eligible output, now and on outputs that appear later, each
+    /// surface at its scale.
+    pub fn show(&mut self, scene: Scene) {
+        self.state.content = Some(Arc::new(scene));
         self.state.sync(&self.queue.handle());
+    }
+
+    /// The scales the next scene should be drawn at: each eligible output's surface's, or
+    /// for an output without a surface yet, its integer scale. 1× when there is none.
+    pub fn scales(&self) -> Vec<Scale> {
+        let mut scales: Vec<Scale> = self
+            .state
+            .eligible()
+            .into_iter()
+            .map(|(key, _, integer)| {
+                self.state
+                    .surfaces
+                    .get(&key)
+                    .map_or(Scale::from_integer(integer), StackSurface::scale)
+            })
+            .collect();
+        scales.sort_unstable();
+        scales.dedup();
+        if scales.is_empty() {
+            scales.push(Scale::ONE);
+        }
+        scales
+    }
+
+    /// Whether a surface's scale changed since the last call: the scene shown is not drawn
+    /// at it, and should be again at [`Overlay::scales`].
+    pub fn rescaled(&mut self) -> bool {
+        std::mem::take(&mut self.state.rescaled)
     }
 
     /// Takes the overlay down from every output.
@@ -262,8 +377,10 @@ fn missing<E: std::fmt::Display>(global: &'static str) -> impl FnOnce(E) -> Over
 
 struct State {
     placement: Placement,
-    /// The image to show, if any.
-    content: Option<Image>,
+    /// The scene to show, if any.
+    content: Option<Arc<Scene>>,
+    /// A surface's scale changed since [`Overlay::rescaled`] last said.
+    rescaled: bool,
     /// Gestures not handed over yet.
     events: Vec<Event>,
     registry: RegistryState,
@@ -274,6 +391,8 @@ struct State {
     shm: Shm,
     /// One pool for every buffer: slots are reused once the compositor releases them.
     pool: SlotPool,
+    viewporter: Option<WpViewporter>,
+    fractional_scale: Option<WpFractionalScaleManagerV1>,
     cursor_shape: Option<CursorShapeManager>,
     seat: Option<wl_seat::WlSeat>,
     /// The pointer, and its cursor-shape device when the compositor has the protocol.
@@ -289,6 +408,15 @@ struct State {
 
 /// One output's layer-shell surface and buffer state, holding the whole image.
 struct StackSurface {
+    /// Fractional scaling: the compositor's preferred scale for the surface, and a
+    /// viewport that maps the buffer back to the logical size. Declared before `layer` so
+    /// that they go before the surface does.
+    fractional: Option<(WpFractionalScaleV1, WpViewport)>,
+    /// `wp_fractional_scale_v1.preferred_scale`, once sent.
+    preferred: Option<Scale>,
+    /// The integer scale sctk tracks for the surface (`wl_surface.preferred_buffer_scale`,
+    /// or the outputs it is on), used without fractional scaling.
+    integer: i32,
     output: wl_output::WlOutput,
     layer: LayerSurface,
     /// Last size requested via `set_size` (awaiting or matching a configure).
@@ -299,12 +427,12 @@ struct StackSurface {
     unanswered: Vec<(u32, u32)>,
     /// Whether at least one configure has been acked for `requested_size`.
     configured: bool,
-    /// Image to paint once the next configure is acked.
-    pending_frame: Option<Image>,
-    /// The image last painted, repainted when the compositor configures the
+    /// Scene to paint once the next configure is acked.
+    pending_frame: Option<Arc<Scene>>,
+    /// The scene last painted, repainted when the compositor configures the
     /// surface again without new content (sway sends a second configure
     /// right after a surface is first mapped).
-    shown_frame: Option<Image>,
+    shown_frame: Option<Arc<Scene>>,
     margin: (i32, i32, i32, i32),
     /// The buffer attached last, and its width: refilled for the next paint of the same
     /// size once the compositor has released it.
@@ -328,6 +456,7 @@ impl State {
         Ok(Self {
             placement,
             content: None,
+            rescaled: false,
             events: Vec::new(),
             registry: RegistryState::new(globals),
             outputs: OutputState::new(globals, qh),
@@ -336,6 +465,8 @@ impl State {
             layer_shell,
             shm,
             pool,
+            viewporter: globals.bind(qh, 1..=1, ()).ok(),
+            fractional_scale: globals.bind(qh, 1..=1, ()).ok(),
             cursor_shape: CursorShapeManager::bind(globals, qh).ok(),
             seat,
             pointer: None,
@@ -345,27 +476,34 @@ impl State {
         })
     }
 
-    /// Puts the image on every eligible output, taking it off the others.
-    fn sync(&mut self, qh: &QueueHandle<Self>) {
-        let Some(image) = self.content.clone() else {
-            return;
-        };
-        let eligible: Vec<(u32, wl_output::WlOutput)> = self
-            .outputs
+    /// The outputs that get a surface: their registry names, the outputs, and their
+    /// integer scales.
+    fn eligible(&self) -> Vec<(u32, wl_output::WlOutput, i32)> {
+        self.outputs
             .outputs()
             .filter_map(|output| {
                 let info = self.outputs.info(&output)?;
-                self.placement
-                    .matches(info.name.as_deref())
-                    .then_some((info.id, output))
+                self.placement.matches(info.name.as_deref()).then_some((
+                    info.id,
+                    output,
+                    info.scale_factor,
+                ))
             })
-            .collect();
+            .collect()
+    }
+
+    /// Puts the scene on every eligible output, taking it off the others.
+    fn sync(&mut self, qh: &QueueHandle<Self>) {
+        let Some(scene) = self.content.clone() else {
+            return;
+        };
+        let eligible = self.eligible();
         self.surfaces
-            .retain(|key, _| eligible.iter().any(|(k, _)| k == key));
+            .retain(|key, _| eligible.iter().any(|(k, _, _)| k == key));
 
         let margin = self.placement.corner.margins(self.placement.base_margin);
-        for (key, output) in eligible {
-            self.upsert_surface(qh, key, output, image.clone(), margin);
+        for (key, output, integer) in eligible {
+            self.upsert_surface(qh, key, output, integer, Arc::clone(&scene), margin);
         }
     }
 
@@ -374,7 +512,8 @@ impl State {
         qh: &QueueHandle<Self>,
         output_key: u32,
         output: wl_output::WlOutput,
-        frame: Image,
+        integer: i32,
+        frame: Arc<Scene>,
         margin: (i32, i32, i32, i32),
     ) {
         if let Some(stack) = self.surfaces.get_mut(&output_key) {
@@ -395,8 +534,10 @@ impl State {
                 stack.pending_frame = Some(frame);
                 stack.layer.commit();
             } else if stack.configured {
-                if let Err(err) = stack.paint_frame(&mut self.pool, &frame) {
-                    warn!(output_key, %err, "failed to repaint notification stack");
+                match stack.paint_frame(&mut self.pool, &frame) {
+                    Ok(true) => {}
+                    Ok(false) => self.rescaled = true,
+                    Err(err) => warn!(output_key, %err, "failed to repaint notification stack"),
                 }
             } else {
                 stack.pending_frame = Some(frame);
@@ -408,6 +549,13 @@ impl State {
         }
 
         let surface = self.compositor.create_surface(qh);
+        let fractional = match (&self.viewporter, &self.fractional_scale) {
+            (Some(viewporter), Some(manager)) => Some((
+                manager.get_fractional_scale(&surface, qh, output_key),
+                viewporter.get_viewport(&surface, qh, ()),
+            )),
+            _ => None,
+        };
         let layer = self.layer_shell.create_layer_surface(
             qh,
             surface,
@@ -425,6 +573,9 @@ impl State {
         self.surfaces.insert(
             output_key,
             StackSurface {
+                fractional,
+                preferred: None,
+                integer: integer.max(1),
                 output,
                 layer,
                 requested_size: (frame.width, frame.height),
@@ -443,6 +594,12 @@ impl State {
             .iter()
             .find(|(_, s)| &s.layer == layer)
             .map(|(key, _)| *key)
+    }
+
+    fn surface_mut(&mut self, surface: &wl_surface::WlSurface) -> Option<&mut StackSurface> {
+        self.surfaces
+            .values_mut()
+            .find(|s| s.layer.wl_surface() == surface)
     }
 }
 
@@ -477,11 +634,67 @@ fn classify(unanswered: &mut Vec<(u32, u32)>, size: (u32, u32)) -> Configure {
     }
 }
 
+impl Drop for StackSurface {
+    fn drop(&mut self) {
+        if let Some((fractional, viewport)) = self.fractional.take() {
+            fractional.destroy();
+            viewport.destroy();
+        }
+        // The layer surface (and its wl_surface) and the buffer go with their drop.
+    }
+}
+
 impl StackSurface {
-    fn paint_frame(&mut self, pool: &mut SlotPool, frame: &Image) -> Result<(), OverlayError> {
-        self.write_buffer(pool, frame.width, frame.height, frame.stride, &frame.data)?;
-        self.shown_frame = Some(frame.clone());
-        Ok(())
+    /// The scale the surface is drawn at: the compositor's preferred fractional scale
+    /// when it sent one, otherwise its integer scale.
+    fn scale(&self) -> Scale {
+        match (&self.fractional, self.preferred) {
+            (Some(_), Some(scale)) => scale,
+            _ => Scale::from_integer(self.integer),
+        }
+    }
+
+    /// Tells the compositor how the next buffer, drawn at `scale`, maps to the logical
+    /// `width` × `height`: through the viewport when there is one (any scale), otherwise
+    /// as an integer buffer scale.
+    fn set_scale(&self, scale: Scale, width: u32, height: u32) {
+        let surface = self.layer.wl_surface();
+        // wl_surface.set_buffer_scale came with version 3.
+        let buffer_scale = |n: i32| {
+            if surface.version() >= 3 {
+                surface.set_buffer_scale(n);
+            }
+        };
+        match &self.fractional {
+            Some((_, viewport)) => {
+                buffer_scale(1);
+                viewport.set_destination(width as i32, height as i32);
+            }
+            None => buffer_scale(scale.integer().unwrap_or(1)),
+        }
+    }
+
+    /// Paints the scene's image for the surface's scale. `Ok(false)` when it has none fit
+    /// to show (a scene drawn before the scale changed, without a viewport): the scene has
+    /// to be drawn again at [`Overlay::scales`].
+    fn paint_frame(
+        &mut self,
+        pool: &mut SlotPool,
+        frame: &Arc<Scene>,
+    ) -> Result<bool, OverlayError> {
+        let want = self.scale();
+        let Some((scale, image)) = frame.pick(want, self.fractional.is_some()) else {
+            debug!(
+                want = want.numerator(),
+                "no image at the surface's scale yet"
+            );
+            self.shown_frame = Some(Arc::clone(frame));
+            return Ok(false);
+        };
+        self.set_scale(*scale, frame.width, frame.height);
+        self.write_buffer(pool, image.width, image.height, image.stride, &image.data)?;
+        self.shown_frame = Some(Arc::clone(frame));
+        Ok(true)
     }
 
     /// Fully transparent buffer, used only if the compositor configures a
@@ -495,6 +708,7 @@ impl StackSurface {
         let stride = width.saturating_mul(4) as i32;
         let size = (stride as u64).saturating_mul(u64::from(height));
         let data = vec![0u8; size as usize];
+        self.set_scale(Scale::ONE, width, height);
         self.write_buffer(pool, width, height, stride, &data)
     }
 
@@ -602,7 +816,13 @@ impl LayerShellHandler for State {
             .or_else(|| stack.shown_frame.take())
         {
             Some(frame) if frame.width == width && frame.height == height => {
-                stack.paint_frame(&mut self.pool, &frame)
+                match stack.paint_frame(&mut self.pool, &frame) {
+                    Ok(painted) => {
+                        self.rescaled |= !painted;
+                        Ok(())
+                    }
+                    Err(err) => Err(err),
+                }
             }
             Some(frame) => {
                 warn!(
@@ -658,9 +878,21 @@ impl CompositorHandler for State {
         &mut self,
         _: &Connection,
         _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: i32,
+        surface: &wl_surface::WlSurface,
+        factor: i32,
     ) {
+        let Some(stack) = self.surface_mut(surface) else {
+            return;
+        };
+        let factor = factor.max(1);
+        if stack.integer != factor {
+            let before = stack.scale();
+            stack.integer = factor;
+            debug!(factor, "integer scale");
+            if stack.scale() != before {
+                self.rescaled = true;
+            }
+        }
     }
 
     fn transform_changed(
@@ -887,6 +1119,73 @@ impl ProvidesRegistryState for State {
 
 delegate_registry!(State);
 delegate_dispatch2!(State);
+
+// Fractional scaling and the viewporter, which sctk doesn't wrap: raw dispatch. Only
+// `wp_fractional_scale_v1` has an event.
+
+impl Dispatch<WpViewporter, ()> for State {
+    fn event(
+        _: &mut Self,
+        _: &WpViewporter,
+        _: <WpViewporter as Proxy>::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<WpViewport, ()> for State {
+    fn event(
+        _: &mut Self,
+        _: &WpViewport,
+        _: <WpViewport as Proxy>::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<WpFractionalScaleManagerV1, ()> for State {
+    fn event(
+        _: &mut Self,
+        _: &WpFractionalScaleManagerV1,
+        _: <WpFractionalScaleManagerV1 as Proxy>::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+/// The user data is the output key of the surface it scales.
+impl Dispatch<WpFractionalScaleV1, u32> for State {
+    fn event(
+        state: &mut Self,
+        _: &WpFractionalScaleV1,
+        event: wp_fractional_scale_v1::Event,
+        output_key: &u32,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        let wp_fractional_scale_v1::Event::PreferredScale { scale } = event else {
+            return;
+        };
+        let Some(stack) = state.surfaces.get_mut(output_key) else {
+            return;
+        };
+        let scale = Scale::from_numerator(scale);
+        if stack.preferred != Some(scale) {
+            let before = stack.scale();
+            stack.preferred = Some(scale);
+            debug!(output_key, scale = scale.factor(), "preferred scale");
+            if stack.scale() != before {
+                state.rescaled = true;
+            }
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests;

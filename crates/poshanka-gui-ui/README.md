@@ -16,6 +16,6 @@ the icon's place).
 | `atoms::text` | Fonts, the markup parser, text laid out, wrapped and cut with an ellipsis |
 | `atoms::icon` | Where an icon comes from; with `icons`, finding and decoding it |
 | `atoms::shape` | Rounded rectangles |
-| `molecules::card` | `CardStyle`, `Card`; the templates filled in, the card measured and painted |
-| `molecules::stack` | Cards composed into one image, with where each one landed |
+| `molecules::card` | `CardStyle`, `Card`; the templates filled in, the card measured and painted (at any scale: `paint_computed_at`) |
+| `molecules::stack` | Cards composed into one image at a scale (`compose_stack_at`), with where each one landed in logical pixels |
 | `error` | Why a card could not be drawn |

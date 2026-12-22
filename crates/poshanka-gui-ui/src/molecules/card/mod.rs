@@ -6,7 +6,7 @@ mod paint;
 mod template;
 
 pub use measure::{ComputedCard, IconRect, ProgressRect, TextBlock, measure_card};
-pub use paint::{Frame, paint_card, paint_computed};
+pub use paint::{Frame, paint_card, paint_computed, paint_computed_at, scaled_px};
 
 use crate::atoms::icon::IconRef;
 use crate::tokens::{IconPos, ProgressMode, TextAlign};

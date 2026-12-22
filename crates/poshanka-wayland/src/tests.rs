@@ -52,3 +52,78 @@ fn a_configure_answers_its_size_and_the_older_ones() {
     // Nothing asked: an output change, say. It is painted.
     assert_eq!(classify(&mut unanswered, (300, 300)), Configure::Answer);
 }
+
+fn image(scale: Scale) -> (Scale, Image) {
+    let side = (10.0 * scale.factor()).ceil() as u32;
+    (
+        scale,
+        Image {
+            width: side,
+            height: side,
+            stride: (side * 4) as i32,
+            data: vec![0; (side * side * 4) as usize],
+        },
+    )
+}
+
+fn scene(scales: &[Scale]) -> Scene {
+    Scene {
+        width: 10,
+        height: 10,
+        images: scales.iter().map(|&s| image(s)).collect(),
+    }
+}
+
+#[test]
+fn scales_are_numerators_over_120_and_integer_only_when_whole() {
+    assert_eq!(Scale::from_integer(2), Scale::from_numerator(240));
+    assert_eq!(Scale::from_integer(0), Scale::ONE);
+    assert_eq!(Scale::from_numerator(0), Scale::from_numerator(1));
+    assert_eq!(Scale::from_numerator(180).factor(), 1.5);
+    assert_eq!(Scale::from_numerator(240).integer(), Some(2));
+    assert_eq!(Scale::from_numerator(180).integer(), None);
+    assert!(Scale::from_numerator(150) < Scale::from_integer(2));
+}
+
+#[test]
+fn a_surface_shows_its_own_scale_s_image() {
+    let s = scene(&[
+        Scale::ONE,
+        Scale::from_numerator(180),
+        Scale::from_integer(2),
+    ]);
+    for want in [
+        Scale::ONE,
+        Scale::from_numerator(180),
+        Scale::from_integer(2),
+    ] {
+        assert_eq!(s.pick(want, true).unwrap().0, want);
+        assert_eq!(s.pick(want, false).unwrap().0, want);
+    }
+}
+
+#[test]
+fn with_a_viewport_a_missing_scale_takes_the_next_larger_image_else_the_largest() {
+    let s = scene(&[Scale::ONE, Scale::from_integer(2)]);
+    assert_eq!(
+        s.pick(Scale::from_numerator(150), true).unwrap().0,
+        Scale::from_integer(2)
+    );
+    assert_eq!(
+        s.pick(Scale::from_integer(3), true).unwrap().0,
+        Scale::from_integer(2)
+    );
+}
+
+#[test]
+fn without_a_viewport_only_an_integer_scale_up_to_the_wanted_one_will_do() {
+    let s = scene(&[Scale::ONE, Scale::from_numerator(180)]);
+    assert_eq!(s.pick(Scale::from_integer(2), false).unwrap().0, Scale::ONE);
+    let fractional_only = scene(&[Scale::from_numerator(180)]);
+    assert!(
+        fractional_only
+            .pick(Scale::from_integer(2), false)
+            .is_none()
+    );
+    assert!(fractional_only.pick(Scale::ONE, false).is_none());
+}
