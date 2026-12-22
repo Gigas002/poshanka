@@ -346,3 +346,14 @@ fn layout_margin_sets_a_card_off_and_is_not_clickable() {
         poshanka.calls()
     );
 }
+
+#[test]
+fn sigterm_ends_poshanka_cleanly() {
+    let sway = sway_or_skip!();
+    let mut poshanka = Poshanka::start(&sway);
+    poshanka.show(&[notification(1, "a", "")]);
+    common::wait_for_card(&sway, 0, true);
+
+    let status = poshanka.terminate();
+    assert!(status.success(), "{status}; log:\n{}", poshanka.log());
+}
