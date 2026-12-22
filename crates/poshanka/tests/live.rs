@@ -376,3 +376,14 @@ fn at_scale_two_the_stack_is_drawn_at_twice_the_pixels() {
     assert_eq!(img.pixel(3, y), common::BORDER);
     assert_eq!(img.pixel(4, y), common::CARD_BG);
 }
+
+#[test]
+fn sigterm_ends_poshanka_cleanly() {
+    let sway = sway_or_skip!();
+    let mut poshanka = Poshanka::start(&sway);
+    poshanka.show(&[notification(1, "a", "")]);
+    common::wait_for_card(&sway, 0, true);
+
+    let status = poshanka.terminate();
+    assert!(status.success(), "{status}; log:\n{}", poshanka.log());
+}

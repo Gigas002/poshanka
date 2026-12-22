@@ -277,3 +277,15 @@ user asked. **Alternatives**: one image at the largest scale for every output (t
 compositor shrinks it on the others, softer there); scaling the theme's sizes instead of
 the drawing (every size and rounding in the measure code would change). **Cost**: a card
 painted once per distinct scale; at scale s, s² the pixels to paint and copy.
+
+## 2026-12-22 Stop signals through signal-hook
+
+**Decision** (the user): the `SIGTERM`/`SIGINT` handlers come from `signal-hook`
+(`low_level::pipe::register` on a `UnixStream` pair) instead of hand-written `pipe2`,
+`sigaction` and a handler calling `write(2)`; the test raises the signal with
+`signal_hook::low_level::raise`. poshanka no longer depends on `libc`. **Why**: the
+same self-pipe trick, with `SA_RESTART`, an untouched signal mask and handlers reset by
+`exec`, without `unsafe` in poshanka: the feed script's `pre_exec` is its only `unsafe`
+block now. **Alternatives**: keep the libc calls (three `unsafe` blocks, chosen before for
+having one dependency fewer). **Cost**: a dependency (`signal-hook` and
+`signal-hook-registry`).

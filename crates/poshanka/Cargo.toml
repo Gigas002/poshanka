@@ -20,12 +20,12 @@ icons = ["poshanka-gui-ui/icons"]
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
-libc = "0.2"
 poshanka-core = { path = "../poshanka-core" }
 poshanka-gui-ui = { path = "../poshanka-gui-ui" }
 poshanka-wayland = { path = "../poshanka-wayland" }
 serde = { version = "1", features = ["derive"] }
 serde_ignored = "0.1"
+signal-hook = "0.4"
 thiserror = "2"
 toml = "1"
 tracing = "0.1"
