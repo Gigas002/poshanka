@@ -44,6 +44,7 @@ fn wake(events: Vec<Event>) -> Wake {
     Wake {
         stop: false,
         events,
+        rescaled: false,
     }
 }
 
@@ -123,4 +124,30 @@ fn a_failing_display_ends_the_loop_with_its_error() {
     )));
     let err = run.go(&mut screen).unwrap_err();
     assert_eq!(err.to_string(), "Wayland protocol error: read failed: gone");
+}
+
+#[test]
+fn a_rescale_draws_the_stack_again_at_the_display_s_scales() {
+    let mut screen = StackScreen::new(Corner::TopRight, 10);
+    screen.replace(vec![notification(1, "one")]);
+    let mut run = Run::new(
+        vec![
+            wake(Vec::new()),
+            Wake {
+                rescaled: true,
+                ..wake(Vec::new())
+            },
+        ],
+        Vec::new(),
+    );
+    run.display.scales = vec![Scale::from_integer(2)];
+    run.go(&mut screen).unwrap();
+    // Drawn at the start and after the rescale, not after the plain wake.
+    assert_eq!(run.display.shown.len(), 2, "{:?}", run.display.shown);
+    let scene = run.display.image.as_ref().unwrap();
+    let [(scale, image)] = &scene.images[..] else {
+        panic!("one image");
+    };
+    assert_eq!(*scale, Scale::from_integer(2));
+    assert_eq!(image.width, scene.width * 2);
 }

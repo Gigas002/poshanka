@@ -19,6 +19,16 @@
   error at startup, naming what is missing, instead of an overlay that never
   shows.
 
+### Added
+
+- HiDPI: the stack is drawn at each output's scale instead of at 1x and stretched by the
+  compositor, so cards are sharp on scaled outputs. Fractional scales (1.25, 1.5) come
+  from `wp_fractional_scale_v1` and map back through `wp_viewporter`; without those, an
+  integer scale (`wl_surface.preferred_buffer_scale` or the output's) is the buffer scale.
+  Outputs at different scales each get their own drawing. Sizes in the theme stay in
+  logical pixels; at 1x nothing changes. Cost (by reading the code; not measured): each
+  card is painted once per distinct scale, and at scale s a paint has s² the pixels.
+
 ### Fixed
 
 - The pointer shows the default arrow over the overlay (`wp_cursor_shape_v1`),

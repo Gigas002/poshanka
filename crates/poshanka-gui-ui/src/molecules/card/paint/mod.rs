@@ -43,8 +43,30 @@ pub fn paint_computed(
     computed: &ComputedCard,
     font: &FontContext,
 ) -> Result<Frame, RenderError> {
-    let width = computed.width;
-    let height = computed.height.max(1);
+    paint_computed_at(style, computed, font, 1.0)
+}
+
+/// The size in pixels of `logical` at `scale`: rounded up, so the frame covers the card.
+pub fn scaled_px(logical: u32, scale: f64) -> u32 {
+    (f64::from(logical) * scale).ceil() as u32
+}
+
+/// Paints a card laid out by [`measure_card`] at `scale` (2.0 for a HiDPI output, 1.5 for a
+/// fractional one): the same card in [`scaled_px`] pixels, drawn at that resolution rather
+/// than resampled.
+pub fn paint_computed_at(
+    style: &CardStyle,
+    computed: &ComputedCard,
+    font: &FontContext,
+    scale: f64,
+) -> Result<Frame, RenderError> {
+    let scale = if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    };
+    let width = scaled_px(computed.width, scale).max(1);
+    let height = scaled_px(computed.height.max(1), scale).max(1);
     let (w16, h16) = match (u16::try_from(width), u16::try_from(height)) {
         (Ok(w), Ok(h)) => (w, h),
         _ => {
@@ -56,11 +78,14 @@ pub fn paint_computed(
 
     let mut ctx = RenderContext::new(w16, h16);
     let mut resources = Resources::new();
+    // Everything below is in the card's logical units.
+    let base = Affine::scale(scale);
+    ctx.set_transform(base);
 
     let radius = f64::from(style.border_radius);
     let border = f64::from(style.border_size);
-    let w = f64::from(width);
-    let h = f64::from(height);
+    let w = f64::from(computed.width);
+    let h = f64::from(computed.height.max(1));
 
     ctx.set_paint(bgra_color(style.background_bgra));
     ctx.fill_path(&rounded_rect(0.0, 0.0, w, h, radius));
@@ -87,6 +112,7 @@ pub fn paint_computed(
             icon,
             computed.icon_ref.as_ref(),
             computed.fallback_icon_name.as_deref(),
+            scale,
         );
         #[cfg(not(feature = "icons"))]
         paint_icon_placeholder(&mut ctx, style, icon);
@@ -112,8 +138,7 @@ pub fn paint_computed(
             &mut ctx,
             &mut resources,
             &layout,
-            block.x,
-            block.y,
+            base * Affine::translate((block.x, block.y)),
             foreground,
         );
     }
@@ -138,15 +163,17 @@ pub fn paint_computed(
     })
 }
 
+/// Paints `layout` with its origin placed by `at` (the card's scale, then the block's
+/// position); the transform is left as it was.
 fn paint_text(
     ctx: &mut RenderContext,
     resources: &mut Resources,
     layout: &TextLayout,
-    x: f64,
-    y: f64,
+    at: Affine,
     foreground: [u8; 4],
 ) {
-    ctx.set_transform(Affine::translate((x, y)));
+    let before = *ctx.transform();
+    ctx.set_transform(at);
     for line in layout.lines() {
         for item in line.items() {
             let PositionedLayoutItem::GlyphRun(glyph_run) = item else {
@@ -206,7 +233,7 @@ fn paint_text(
             }
         }
     }
-    ctx.reset_transform();
+    ctx.set_transform(before);
 }
 
 #[cfg(feature = "icons")]
@@ -216,8 +243,10 @@ fn paint_icon(
     icon: &super::measure::IconRect,
     icon_ref: Option<&crate::atoms::icon::IconRef>,
     fallback_icon_name: Option<&str>,
+    scale: f64,
 ) {
-    let target_size = icon.size.round().max(1.0) as u32;
+    // Loaded at the output's resolution, so it is copied 1:1 instead of resampled.
+    let target_size = (icon.size * scale).round().max(1.0) as u32;
 
     // Raw embedded pixel data (chat app avatars, …) takes precedence — it
     // needs no filesystem lookup and is the only option those senders give us.
@@ -225,27 +254,27 @@ fn paint_icon(
         .and_then(|r| r.raw.as_ref())
         .and_then(|raw| crate::atoms::icon::load_icon_pixmap_from_raw(raw, target_size).ok())
     {
-        return paint_icon_pixmap(ctx, icon, pixmap);
+        return paint_icon_pixmap(ctx, icon, pixmap, scale);
     }
 
     if let Some(icon_ref) = icon_ref
         && let Some(path) = crate::atoms::icon::resolve_icon_path(icon_ref, &style.icon_theme)
         && let Ok(pixmap) = crate::atoms::icon::load_icon_pixmap(&path, target_size)
     {
-        return paint_icon_pixmap(ctx, icon, pixmap);
+        return paint_icon_pixmap(ctx, icon, pixmap, scale);
     }
 
     if let Some(name) = fallback_icon_name
         && let Some(pixmap) = named_theme_icon(name, &style.icon_theme, target_size)
     {
-        return paint_icon_pixmap(ctx, icon, pixmap);
+        return paint_icon_pixmap(ctx, icon, pixmap, scale);
     }
 
     if !style.icon_default_name.is_empty()
         && let Some(pixmap) =
             named_theme_icon(&style.icon_default_name, &style.icon_theme, target_size)
     {
-        return paint_icon_pixmap(ctx, icon, pixmap);
+        return paint_icon_pixmap(ctx, icon, pixmap, scale);
     }
 
     paint_icon_placeholder(ctx, style, icon);
@@ -263,10 +292,17 @@ fn named_theme_icon(name: &str, icon_theme: &str, target_size: u32) -> Option<Pi
 }
 
 #[cfg(feature = "icons")]
-fn paint_icon_pixmap(ctx: &mut RenderContext, icon: &super::measure::IconRect, pixmap: Pixmap) {
-    // Snap to whole pixels so the already size-matched icon is copied 1:1
-    // instead of being resampled at a fractional offset.
-    let (x, y) = (icon.x.round(), icon.y.round());
+fn paint_icon_pixmap(
+    ctx: &mut RenderContext,
+    icon: &super::measure::IconRect,
+    pixmap: Pixmap,
+    scale: f64,
+) {
+    // In device pixels, snapped to whole ones, so the already size-matched icon is copied
+    // 1:1 instead of being resampled at a fractional offset.
+    let before = *ctx.transform();
+    ctx.set_transform(Affine::IDENTITY);
+    let (x, y) = ((icon.x * scale).round(), (icon.y * scale).round());
     let (w, h) = (f64::from(pixmap.width()), f64::from(pixmap.height()));
     ctx.set_paint(vello_cpu::Image {
         image: vello_cpu::ImageSource::Pixmap(std::sync::Arc::new(pixmap)),
@@ -275,6 +311,7 @@ fn paint_icon_pixmap(ctx: &mut RenderContext, icon: &super::measure::IconRect, p
     ctx.set_paint_transform(Affine::translate((x, y)));
     ctx.fill_rect(&Rect::new(x, y, x + w, y + h));
     ctx.reset_paint_transform();
+    ctx.set_transform(before);
 }
 
 /// Paint the filled portion of the progress bar. `style.progress_mode`

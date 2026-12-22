@@ -18,9 +18,11 @@ pub use atoms::text::FontContext;
 pub use error::RenderError;
 pub use molecules::card::{
     Card, CardStyle, ComputedCard, Frame, IconRect, TextBlock, measure_card, paint_card,
-    paint_computed,
+    paint_computed, paint_computed_at, scaled_px,
 };
-pub use molecules::stack::{CardRow, StackedFrame, compose_stack, stack_offsets};
+pub use molecules::stack::{
+    CardRow, ComposedStack, StackedFrame, compose_stack, compose_stack_at, stack_offsets,
+};
 pub use tokens::{
     IconPos, ParseHexRgbaError, ProgressMode, TextAlign, parse_hex_rgba, parse_hex_rgba_to_bgra,
     rgba_to_bgra,

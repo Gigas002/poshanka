@@ -256,3 +256,24 @@ at sctk's protocol versions. **Alternatives**: keeping the raw `wayland-client` 
 **Cost**: a dependency with its own release pace; `poshanka-wayland` no longer depends
 on `tempfile` or `wayland-protocols-wlr`. The overlay still draws at scale 1.
 
+
+## 2026-12-22 The stack drawn at each surface's scale
+
+**Decision** (the user): poshanka supports HiDPI through the Wayland protocols. Each
+surface is drawn at its scale: the compositor's preferred scale from
+`wp_fractional_scale_v1`, the buffer mapped back to the logical size with
+`wp_viewporter`; without those two, the integer scale sctk tracks
+(`wl_surface.preferred_buffer_scale`, or the outputs the surface is on) as the buffer
+scale. `poshanka-wayland` takes a `Scene` (the logical size and an image per `Scale`),
+says which scales to draw (`Overlay::scales`) and when a surface's scale changed
+(`Overlay::rescaled`, and the loop draws again). The cards are laid out once in logical
+pixels and painted at each scale (`paint_computed_at`, a uniform transform, so text is
+still hinted; icons loaded at their size in device pixels); the stack is laid out in
+logical pixels and each card placed at its position times the scale, rounded
+(`compose_stack_at`). Clicks and the cards' extents stay logical. A scene drawn before a
+scale changed is shown, through the viewport, at the next larger scale it has until it is
+drawn again. **Why**: sharp cards on scaled outputs, each output at its own scale, as the
+user asked. **Alternatives**: one image at the largest scale for every output (the
+compositor shrinks it on the others, softer there); scaling the theme's sizes instead of
+the drawing (every size and rounding in the measure code would change). **Cost**: a card
+painted once per distinct scale; at scale s, s² the pixels to paint and copy.
