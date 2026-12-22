@@ -9,6 +9,20 @@
   `poshanka_core`); depend on `poshanka-core` instead.
 - Tags no longer publish to crates.io for now: a release is on GitHub only.
 - Dependencies updated to their latest releases, including `resvg` 0.51.
+- The Wayland side is built on smithay-client-toolkit, binding `wl_compositor`
+  6 and `wl_seat` 10.
+- Painting takes its buffers from one shared-memory pool, refilling a released
+  buffer of the same size, instead of making a file in `/dev/shm`, a pool and a
+  buffer each time: fewer syscalls and less compositor work per repaint (by
+  reading the code; not measured).
+- A compositor without the layer shell, `wl_compositor` or `wl_shm` is an
+  error at startup, naming what is missing, instead of an overlay that never
+  shows.
+
+### Fixed
+
+- The pointer shows the default arrow over the overlay (`wp_cursor_shape_v1`),
+  instead of the cursor it came with.
 
 ## [0.2.0] - 2026-12-08
 

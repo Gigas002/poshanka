@@ -1,12 +1,13 @@
 # poshanka-wayland
 
-poshanka's overlay on Wayland: a `zwlr_layer_shell_v1` surface per output (or only the
+poshanka's overlay on Wayland, on smithay-client-toolkit: a `zwlr_layer_shell_v1` surface
+per output (or only the
 named one) showing one image, the stack of cards, anchored to a corner; pointer clicks and
 touches on it as plain events with their position. It knows nothing of notifications or of
 how the image was drawn.
 
-May depend on: no workspace crate; restricted libraries: `wayland-client`,
-`wayland-protocols-wlr` ([crates/README.md](../README.md)).
+May depend on: no workspace crate; restricted libraries: `smithay-client-toolkit`,
+`wayland-client`, `wayland-protocols` ([crates/README.md](../README.md)).
 
 | Item | What |
 | ---- | ---- |

@@ -10,19 +10,24 @@ fn layers_by_name_and_overlay_otherwise() {
 }
 
 #[test]
-fn nothing_is_shown_until_an_image_is_given() {
-    let state = State::new(OverlaySpec {
+fn the_spec_places_the_stack_and_picks_its_outputs() {
+    let placement = Placement::new(OverlaySpec {
         corner: Corner::BottomLeft,
         margin: 7,
         layer: "top".into(),
         output: "HDMI-A-1".into(),
     });
-    assert_eq!(state.corner, Corner::BottomLeft);
-    assert_eq!(state.base_margin, 7);
-    assert_eq!(state.layer, Layer::Top);
-    assert_eq!(state.output_filter, "HDMI-A-1");
-    assert!(state.content.is_none() && state.surfaces.is_empty() && state.events.is_empty());
-    assert!(!state.globals_ready());
+    assert_eq!(placement.corner, Corner::BottomLeft);
+    assert_eq!(placement.base_margin, 7);
+    assert_eq!(placement.layer, Layer::Top);
+    assert!(placement.matches(Some("HDMI-A-1")));
+    assert!(!placement.matches(Some("DP-1")));
+    assert!(!placement.matches(None), "an output without a name yet");
+    let every = Placement {
+        output_filter: String::new(),
+        ..placement
+    };
+    assert!(every.matches(None) && every.matches(Some("DP-1")));
 }
 
 /// Sway re-sends a surface's size when it first maps it. Arriving after a newer size was

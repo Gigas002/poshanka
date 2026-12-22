@@ -39,7 +39,7 @@ flowchart TD
 | Crate | Depends on | Tests also use | Restricted dependencies |
 | ----- | ---------- | -------------- | ----------------------- |
 | `poshanka-core` |  |  | `serde_json` |
-| `poshanka-wayland` |  |  | `wayland-client`, `wayland-protocols-wlr` |
+| `poshanka-wayland` |  |  | `smithay-client-toolkit`, `wayland-client`, `wayland-protocols` |
 | `poshanka-gui-ui` |  |  | `parley`, `resvg`, `vello_cpu` |
 | `poshanka` | `poshanka-core`, `poshanka-gui-ui`, `poshanka-wayland` | `wayland-client`, `wayland-protocols-wlr` | `clap`, `toml`, `tracing-subscriber` |
 <!-- crates:end -->
@@ -52,7 +52,7 @@ flowchart TD
   crates that list it; every other library is free to use by the rules of ARCHITECTURE.md
   §10. The restricted libraries:
   <!-- restricted:begin -->
-  `clap`, `crossterm`, `dirs`, `parley`, `ratatui`, `resvg`, `serde_json`, `toml`, `tracing-subscriber`, `vello_cpu`, `wayland-client`, `wayland-protocols-wlr`
+  `clap`, `crossterm`, `dirs`, `parley`, `ratatui`, `resvg`, `serde_json`, `smithay-client-toolkit`, `toml`, `tracing-subscriber`, `vello_cpu`, `wayland-client`, `wayland-protocols`, `wayland-protocols-wlr`
   <!-- restricted:end -->
 - A table lists what is **allowed**, not what is used: an edge can be added here before
   its first use.

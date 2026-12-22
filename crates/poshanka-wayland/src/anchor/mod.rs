@@ -1,6 +1,6 @@
 //! The corner the stack is anchored to, and what that means for the layer surface.
 
-use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1::Anchor;
+use smithay_client_toolkit::shell::wlr_layer::Anchor;
 
 /// Screen corner the notification stack is anchored to (`[placement].anchor`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,10 +30,10 @@ impl Corner {
     /// `zwlr_layer_surface_v1` anchor bits for this corner.
     pub(crate) fn anchor_bits(self) -> Anchor {
         match self {
-            Corner::TopLeft => Anchor::Top | Anchor::Left,
-            Corner::TopRight => Anchor::Top | Anchor::Right,
-            Corner::BottomLeft => Anchor::Bottom | Anchor::Left,
-            Corner::BottomRight => Anchor::Bottom | Anchor::Right,
+            Corner::TopLeft => Anchor::TOP | Anchor::LEFT,
+            Corner::TopRight => Anchor::TOP | Anchor::RIGHT,
+            Corner::BottomLeft => Anchor::BOTTOM | Anchor::LEFT,
+            Corner::BottomRight => Anchor::BOTTOM | Anchor::RIGHT,
         }
     }
 
